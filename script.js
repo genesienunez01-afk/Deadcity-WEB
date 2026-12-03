@@ -2468,7 +2468,11 @@ function triggerAggressionExplosion(zObj) {
     spawnImpactParticles(boomPos, 0xef4444, 14);
     sound.playExplosion();
 
-    const dist = zObj.mesh.position.distanceTo(player.position);
+    // Horizontal (XZ) blast radius check
+    const dist = Math.hypot(
+        player.position.x - zObj.mesh.position.x,
+        player.position.z - zObj.mesh.position.z
+    );
     if (dist < 6.5) {
         damagePlayer(zObj.damage);
         player.dotTimer = 3.0;
@@ -2691,7 +2695,11 @@ function updateGame(dt) {
             z.groanTimer = 5 + Math.random() * 8;
         }
 
-        let distToLocalPlayer = z.mesh.position.distanceTo(player.position);
+        // Measure horizontal (XZ) distance so player eye-height (1.75m) doesn't inflate the contact gap
+        const horizDistToPlayer = Math.hypot(
+            player.position.x - z.mesh.position.x,
+            player.position.z - z.mesh.position.z
+        );
 
         if (!mp.isHost && z.netTargetPos) {
             z.mesh.position.lerp(z.netTargetPos, dt * 10);
@@ -2758,14 +2766,19 @@ function updateGame(dt) {
         }
 
         if (z.attackCooldown > 0) z.attackCooldown -= dt;
-        const attackRange = z.archetype === 'GUNNER' ? 1.95 : z.archetype === 'AGGRESSION' ? 2.4 : 1.55;
+        // Touch-contact radius: Zombie Radius + Player Radius (0.55) + melee reach
+        const attackRange =
+            z.archetype === 'GUNNER' ? 1.85 :
+            z.archetype === 'AGGRESSION' ? 1.75 :
+            1.55;
 
-        if (distToLocalPlayer < attackRange && player.position.y < 2.7) {
+        if (horizDistToPlayer <= attackRange && player.position.y < 2.7) {
             if (z.archetype === 'AGGRESSION') {
+                // Suicide detonation on contact
                 killZombie(z, false, false);
                 continue;
             } else if (z.attackCooldown <= 0) {
-                z.attackCooldown = 1.05;
+                z.attackCooldown = 1.0;
                 damagePlayer(z.damage);
             }
         }
