@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>DEAD CITY 3D - First Person Zombie Survival</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- PeerJS for Zero-Backend WebRTC ID Multiplayer -->
@@ -42,7 +42,7 @@
 
     <!-- In-Game Glassmorphic HUD -->
     <div id="hud" class="hidden fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-4 sm:p-6">
-        <!-- Top Bar: Wave, Zombies Remaining, Flashlight & Score -->
+        <!-- Top Bar -->
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex items-center gap-3 bg-slate-950/75 backdrop-blur-md border border-slate-700/60 px-4 py-2.5 rounded-xl shadow-lg">
                 <div>
@@ -74,7 +74,7 @@
                 <span id="wave-banner-text" class="font-hud text-sm sm:text-base font-bold tracking-widest text-red-200 uppercase">WAVE 1 INCOMING</span>
             </div>
 
-            <div class="flex items-center gap-4 bg-slate-950/75 backdrop-blur-md border border-slate-700/60 px-4 py-2.5 rounded-xl shadow-lg">
+            <div class="flex items-center gap-4 bg-slate-950/75 backdrop-blur-md border border-slate-700/60 px-4 py-2.5 rounded-xl shadow-lg mr-12 sm:mr-0">
                 <div class="text-right">
                     <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Kills</div>
                     <div id="hud-kills" class="font-hud text-xl font-bold text-slate-100">0</div>
@@ -87,14 +87,14 @@
             </div>
         </div>
 
-        <!-- Bottom Bar: Vitality, Stamina & Weapon/Ammo -->
+        <!-- Bottom Bar -->
         <div class="flex items-end justify-between gap-4">
             <!-- Health & Stamina Panel -->
-            <div class="bg-slate-950/80 backdrop-blur-md border border-slate-700/60 p-3.5 sm:p-4 rounded-2xl shadow-xl w-60 sm:w-76">
+            <div class="bg-slate-950/80 backdrop-blur-md border border-slate-700/60 p-3.5 sm:p-4 rounded-2xl shadow-xl w-56 sm:w-76">
                 <div class="flex justify-between items-center mb-1.5">
                     <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                         <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Vitality
+                        <span id="hud-class-badge">RANGER</span>
                     </span>
                     <span id="hud-health-text" class="font-hud text-lg font-bold text-white">100%</span>
                 </div>
@@ -112,14 +112,14 @@
             </div>
 
             <!-- Ammo & Reload Panel -->
-            <div class="bg-slate-950/80 backdrop-blur-md border border-slate-700/60 p-3.5 sm:p-4 rounded-2xl shadow-xl text-right min-w-[175px] sm:min-w-[220px]">
+            <div class="bg-slate-950/80 backdrop-blur-md border border-slate-700/60 p-3.5 sm:p-4 rounded-2xl shadow-xl text-right min-w-[160px] sm:min-w-[220px]">
                 <div id="reload-indicator" class="hidden text-xs font-hud font-bold text-amber-400 tracking-wider uppercase animate-pulse mb-1">
                     RELOADING...
                 </div>
                 <div id="low-ammo-warning" class="hidden text-xs font-hud font-bold text-red-400 tracking-wider uppercase mb-1">
-                    PRESS [R] TO RELOAD
+                    RELOAD [R]
                 </div>
-                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">M4A1 TACTICAL</div>
+                <div id="hud-weapon-name" class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">M4A1 TACTICAL</div>
                 <div class="flex items-baseline justify-end gap-1.5 mt-0.5">
                     <span id="hud-ammo-mag" class="font-hud text-3xl sm:text-4xl font-black text-white">30</span>
                     <span class="font-hud text-lg text-slate-400">/</span>
@@ -131,7 +131,8 @@
 
     <!-- Touch controls for phones and tablets -->
     <div id="touch-controls" class="touch-controls" aria-label="Touch controls">
-        <div id="touch-look-area" class="touch-look-area" aria-label="Drag to look"></div>
+        <!-- Fullscreen look surface underneath joystick & buttons -->
+        <div id="touch-look-area" class="touch-look-area" aria-label="Drag anywhere to look"></div>
         <div id="touch-joystick" class="touch-joystick" aria-label="Move">
             <div class="touch-joystick-ring"></div>
             <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
@@ -151,14 +152,19 @@
     <!-- START SCREEN OVERLAY -->
     <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
         <div class="max-w-2xl w-full bg-slate-900/95 border border-slate-700/80 rounded-3xl p-6 sm:p-9 menu-panel shadow-2xl text-center">
-            <div class="inline-block px-3 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-widest uppercase mb-3">
-                3D First-Person Survival
+            <div class="flex items-center justify-between mb-3">
+                <div class="px-3 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-widest uppercase">
+                    3D Survival FPS
+                </div>
+                <button id="btn-open-settings-start" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-hud text-xs font-bold tracking-wider uppercase cursor-pointer transition flex items-center gap-1.5">
+                    ⚙ SETTINGS
+                </button>
             </div>
-            <h1 class="font-hud text-4xl sm:text-5xl font-black text-white tracking-tight mb-3">
+            <h1 class="font-hud text-4xl sm:text-5xl font-black text-white tracking-tight mb-2">
                 DEAD <span class="text-red-500">CITY</span> 3D
             </h1>
-            <p class="text-slate-300 text-sm sm:text-base mb-6 leading-relaxed">
-                Patrol the neon-lit quarantined metropolis solo or link up via Web-ID Co-op to survive escalating waves of Shamblers, Runners, and Armored Brutes.
+            <p class="text-slate-300 text-sm mb-5 leading-relaxed">
+                Survive escalating zombie waves across atmospheric warzones solo or in Web-ID Co-op.
             </p>
 
             <!-- SECTION 01: DEPLOYMENT SETUP -->
@@ -172,11 +178,13 @@
                             <option value="frost">FROSTFALL — Frozen Outpost</option>
                         </select>
                     </label>
-                    <label class="setup-field">SURVIVOR CLASS
+                    <label class="setup-field">CHARACTER CLASS
                         <select id="character-select">
-                            <option value="ranger">RANGER — Balanced</option>
-                            <option value="medic">MEDIC — Extra health</option>
-                            <option value="heavy">HEAVY — Large magazine</option>
+                            <option value="ranger">RANGER — Tactical All-Rounder</option>
+                            <option value="medic">MEDIC — 150 HP + Regen</option>
+                            <option value="heavy">HEAVY — 60-Rnd LMG + Armor</option>
+                            <option value="recon">RECON — High Speed + Stamina</option>
+                            <option value="engineer">ENGINEER — Rapid Fire + Ammo</option>
                         </select>
                     </label>
                     <label class="setup-field">STARTING LEVEL
@@ -190,8 +198,15 @@
                         <input id="player-name-input" type="text" maxlength="14" placeholder="SURVIVOR" class="w-full px-2.5 py-2.5 rounded-[10px] border border-slate-600 bg-[#070d18] text-slate-200 font-hud text-xs uppercase outline-none focus:border-red-400">
                     </label>
                 </div>
+
+                <!-- Character Perk Card -->
+                <div id="class-perk-banner" class="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-hud font-bold text-cyan-400" id="class-perk-title">RANGER LOADOUT</span>
+                    <span class="text-slate-300" id="class-perk-desc">100 HP • 30 Mag • Balanced Mobility</span>
+                </div>
+
                 <div class="map-preview-row">
-                    <div class="map-preview" id="map-preview"><span>☠</span><b id="map-preview-title">NEON DISTRICT</b><small id="map-preview-desc">Abandoned streets. Unknown threats.</small></div>
+                    <div class="map-preview" id="map-preview"><span>☠</span><b id="map-preview-title">NEON DISTRICT</b><small id="map-preview-desc">Abandoned streets. Synth-pulse night patrol.</small></div>
                     <div class="threat-card"><span>THREAT PROFILE</span><strong id="threat-label">STANDARD</strong><small id="threat-desc">Balanced enemy strength</small></div>
                 </div>
             </div>
@@ -200,7 +215,6 @@
             <div class="menu-section">
                 <div class="menu-section-title">WEB-ID SQUAD CO-OP <span id="mp-status-badge" class="text-cyan-400">INITIALIZING...</span></div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <!-- Host Room ID -->
                     <div class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between">
                         <span class="text-[10px] font-hud tracking-wider text-slate-400 uppercase mb-1.5">YOUR HOST WEB ID (SHARE)</span>
                         <div class="flex items-center gap-2">
@@ -211,7 +225,6 @@
                         </div>
                     </div>
 
-                    <!-- Join Host Room ID -->
                     <div class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between">
                         <span class="text-[10px] font-hud tracking-wider text-slate-400 uppercase mb-1.5">JOIN SQUAD BY WEB ID</span>
                         <div class="flex items-center gap-2">
@@ -229,36 +242,75 @@
             </div>
 
             <!-- SECTION 03: CONTROLS GRID -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-left bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-6 text-xs sm:text-sm">
-                <div class="flex items-center gap-2.5">
-                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-xs text-amber-400 font-bold">WASD</kbd>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-left bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 mb-5 text-xs">
+                <div class="flex items-center gap-2">
+                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-[10px] text-amber-400 font-bold">WASD / STICK</kbd>
                     <span class="text-slate-300">Move</span>
                 </div>
-                <div class="flex items-center gap-2.5">
-                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-xs text-amber-400 font-bold">SHIFT</kbd>
-                    <span class="text-slate-300">Sprint</span>
+                <div class="flex items-center gap-2">
+                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-[10px] text-amber-400 font-bold">DRAG SCREEN</kbd>
+                    <span class="text-slate-300">Look</span>
                 </div>
-                <div class="flex items-center gap-2.5">
-                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-xs text-amber-400 font-bold">SPACE</kbd>
-                    <span class="text-slate-300">Jump</span>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-xs text-amber-400 font-bold">CLICK</kbd>
-                    <span class="text-slate-300">Fire Rifle</span>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-xs text-amber-400 font-bold">R</kbd>
-                    <span class="text-slate-300">Reload</span>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-xs text-amber-400 font-bold">F</kbd>
-                    <span class="text-slate-300">Flashlight</span>
+                <div class="flex items-center gap-2">
+                    <kbd class="px-2 py-1 bg-slate-800 border border-slate-600 rounded-md font-hud text-[10px] text-amber-400 font-bold">FIRE / CLICK</kbd>
+                    <span class="text-slate-300">Shoot</span>
                 </div>
             </div>
 
             <div class="menu-footer-note"><span class="live-dot"></span> SURVIVE THE NIGHT. CLEAR EVERY WAVE.</div>
             <button id="btn-start" class="w-full py-4 px-8 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-hud font-bold text-lg tracking-wider uppercase rounded-2xl btn-glow cursor-pointer">
                 CLICK TO DEPLOY
+            </button>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL OVERLAY -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="max-w-md w-full bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="font-hud text-2xl font-black text-white tracking-wide">⚙ GAME SETTINGS</h2>
+                <button id="btn-close-settings" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="space-y-5 text-left">
+                <!-- Graphics Quality -->
+                <div>
+                    <label class="block font-hud text-xs font-bold tracking-wider text-slate-300 uppercase mb-2">Graphics Quality</label>
+                    <div class="grid grid-cols-3 gap-2" id="gfx-quality-group">
+                        <button type="button" data-gfx="low" class="gfx-btn py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-hud text-xs font-bold cursor-pointer transition">
+                            LOW<br><span class="text-[9px] font-normal text-emerald-400">60 FPS Mobile</span>
+                        </button>
+                        <button type="button" data-gfx="medium" class="gfx-btn py-2.5 px-2 rounded-xl border border-amber-500 bg-amber-500/15 text-amber-300 font-hud text-xs font-bold cursor-pointer transition">
+                            MEDIUM<br><span class="text-[9px] font-normal text-slate-400">Balanced</span>
+                        </button>
+                        <button type="button" data-gfx="high" class="gfx-btn py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-hud text-xs font-bold cursor-pointer transition">
+                            HIGH<br><span class="text-[9px] font-normal text-slate-400">Shadows + FX</span>
+                        </button>
+                    </div>
+                    <p id="gfx-desc" class="text-[11px] text-slate-400 mt-1.5">Balanced resolution, dynamic flashlight, and smooth particle effects.</p>
+                </div>
+
+                <!-- Touch / Mouse Look Sensitivity -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="setting-sensitivity" class="font-hud text-xs font-bold tracking-wider text-slate-300 uppercase">Look Sensitivity</label>
+                        <span id="setting-sens-val" class="font-hud text-xs font-bold text-cyan-400">1.0x</span>
+                    </div>
+                    <input id="setting-sensitivity" type="range" min="0.4" max="2.4" step="0.1" value="1.0" class="w-full accent-red-500 cursor-pointer">
+                </div>
+
+                <!-- Background Music & SFX -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="setting-bgm" class="font-hud text-xs font-bold tracking-wider text-slate-300 uppercase">Thrilling Map BGM</label>
+                        <span id="setting-bgm-val" class="font-hud text-xs font-bold text-amber-400">ON</span>
+                    </div>
+                    <input id="setting-bgm" type="range" min="0" max="100" step="10" value="60" class="w-full accent-amber-500 cursor-pointer">
+                </div>
+            </div>
+
+            <button id="btn-save-settings" type="button" class="mt-6 w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-500 text-white font-hud font-bold tracking-wider uppercase rounded-xl shadow-lg transition cursor-pointer">
+                APPLY & CLOSE
             </button>
         </div>
     </div>
@@ -274,6 +326,9 @@
             <div class="space-y-3">
                 <button id="btn-resume" class="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-500 text-white font-hud font-bold tracking-wider uppercase rounded-xl shadow-lg transition cursor-pointer">
                     RESUME MISSION
+                </button>
+                <button id="btn-open-settings-pause" class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-700 text-cyan-300 font-hud text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-600 transition cursor-pointer">
+                    ⚙ GRAPHICS & SETTINGS
                 </button>
                 <button id="btn-restart-pause" class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-700 text-slate-200 font-hud text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-600 transition cursor-pointer">
                     RESTART CITY
