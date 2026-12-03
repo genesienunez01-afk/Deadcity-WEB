@@ -3,6 +3,8 @@ import * as THREE from 'three';
 /**
  * ============================================================================
  * DEAD CITY 3D - Optimized Mobile/Desktop FPS + Map BGM + Graphics Settings
+ * Maps: Neon District, Iron Yard, Frozen Outpost, Darkwood Forest,
+ *       Hollow Cemetery, Abandoned Mall
  * ============================================================================
  */
 
@@ -43,7 +45,15 @@ class SoundEngine {
         if (!this.ctx || this.bgmVolume <= 0) return;
 
         this.bgmStep = 0;
-        const tempoMs = mapKey === 'industrial' ? 340 : mapKey === 'frost' ? 460 : 300;
+        const tempoMap = {
+            city: 300,
+            industrial: 340,
+            frost: 460,
+            forest: 420,
+            cemetery: 500,
+            mall: 360
+        };
+        const tempoMs = tempoMap[mapKey] || 300;
 
         this.bgmInterval = setInterval(() => {
             if (!this.ctx || this.bgmVolume <= 0 || gameState !== 'PLAYING') return;
@@ -163,6 +173,80 @@ class SoundEngine {
                 chime.start(now);
                 chime.stop(now + 0.44);
             }
+        } else if (mapKey === 'forest') {
+            const notes = [82.41, 98.0, 73.42, 82.41, 65.41, 73.42];
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(notes[step % notes.length], now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol * 1.1, now + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.39);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.4);
+
+            if (step % 3 === 1) {
+                const chirp = this.ctx.createOscillator();
+                const cGain = this.ctx.createGain();
+                chirp.type = 'triangle';
+                chirp.frequency.setValueAtTime(1450, now);
+                chirp.frequency.exponentialRampToValueAtTime(980, now + 0.09);
+                cGain.gain.setValueAtTime(vol * 0.35, now);
+                cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                chirp.connect(cGain);
+                cGain.connect(this.ctx.destination);
+                chirp.start(now);
+                chirp.stop(now + 0.11);
+            }
+        } else if (mapKey === 'cemetery') {
+            const organNotes = [55.0, 65.41, 82.41, 61.74, 55.0, 49.0];
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(organNotes[step % organNotes.length], now);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(190, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol * 1.15, now + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.48);
+
+            if (step % 8 === 0) {
+                const bell = this.ctx.createOscillator();
+                const bGain = this.ctx.createGain();
+                bell.type = 'sine';
+                bell.frequency.setValueAtTime(329.63, now);
+                bGain.gain.setValueAtTime(vol * 0.7, now);
+                bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+                bell.connect(bGain);
+                bGain.connect(this.ctx.destination);
+                bell.start(now);
+                bell.stop(now + 0.92);
+            }
+        } else if (mapKey === 'mall') {
+            const mallNotes = [261.63, 329.63, 392.0, 349.23, 293.66, 246.94];
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(mallNotes[step % mallNotes.length], now);
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(750, now);
+            filter.Q.value = 3.0;
+            gain.gain.setValueAtTime(vol * 0.65, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.33);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.35);
         }
     }
 
@@ -501,7 +585,7 @@ class TextureFactory {
     }
 }
 
-// --- 3. GAME CONSTANTS, CHARACTER CLASSES & GRAPHICS PRESETS ---
+// --- 3. GAME CONSTANTS, CHARACTER CLASSES, MAPS & GRAPHICS PRESETS ---
 const CITY_SIZE = 160;
 const PLAYER_HEIGHT = 1.75;
 const PLAYER_RADIUS = 0.55;
@@ -606,6 +690,36 @@ const MAP_PRESETS = {
         fogDensity: 0.0175,
         bodyClass: 'map-frost',
         previewClass: 'preview-frost'
+    },
+    forest: {
+        chip: 'DARKWOOD',
+        title: 'DARKWOOD FOREST',
+        desc: 'Dense pine timberland, fallen logs & campfires.',
+        bg: 0x05110a,
+        fog: 0x081c11,
+        fogDensity: 0.0185,
+        bodyClass: '',
+        previewClass: 'preview-forest'
+    },
+    cemetery: {
+        chip: 'HOLLOW GROUNDS',
+        title: 'HOLLOW CEMETERY',
+        desc: 'Moonlit gravestones, stone crypts & iron gates.',
+        bg: 0x0b0814,
+        fog: 0x130d24,
+        fogDensity: 0.019,
+        bodyClass: '',
+        previewClass: 'preview-cemetery'
+    },
+    mall: {
+        chip: 'STARLIGHT MALL',
+        title: 'ABANDONED MALL',
+        desc: 'Shattered concourse, storefronts & central fountain.',
+        bg: 0x120b10,
+        fog: 0x1a1017,
+        fogDensity: 0.014,
+        bodyClass: '',
+        previewClass: 'preview-mall'
     }
 };
 
@@ -643,6 +757,8 @@ const GRAPHICS_PRESETS = {
 };
 
 let scene, camera, renderer, moonLight, hemiLight;
+let worldGroup = null;
+let currentBuiltMap = null;
 let gunGroup, muzzleFlashMesh, muzzleLight, flashlight, gunAccentMesh;
 let clock = new THREE.Clock();
 
@@ -1083,7 +1199,7 @@ class MultiplayerManager {
 
 const mp = new MultiplayerManager();
 
-// --- 5. SCENE, GRAPHICS QUALITY & SMOOTH LOW-LAG 3D WORLD ---
+// --- 5. SCENE, GRAPHICS QUALITY & MULTI-MAP 3D WORLD BUILDERS ---
 function applyGraphicsQuality(qualityKey) {
     currentGfxQuality = qualityKey;
     const cfg = GRAPHICS_PRESETS[qualityKey] || GRAPHICS_PRESETS.medium;
@@ -1149,8 +1265,11 @@ function initThree() {
     moonLight.shadow.camera.bottom = -d;
     scene.add(moonLight);
 
+    worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
     buildNightSkyAndMoon();
-    buildCityEnvironment();
+    buildMapEnvironment('city');
     buildAmbientDustParticles();
     buildFirstPersonTacticalRifle();
     scene.add(camera);
@@ -1211,19 +1330,21 @@ function addStaticBoxCollider(x, z, width, depth, height = 20) {
     });
 }
 
-function buildCityEnvironment() {
-    const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
-        TextureFactory.createAsphaltMaterial()
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+function clearMapEnvironment() {
+    if (!worldGroup) return;
+    while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+    }
+    colliders.length = 0;
+    policeLightbars.length = 0;
+    burningBarrels.length = 0;
+    extraPointLights.length = 0;
+}
 
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+function buildPerimeterWalls(wallColor = 0x1e293b, wallH = 15) {
+    const wallMat = new THREE.MeshLambertMaterial({ color: wallColor });
     const boundary = CITY_SIZE / 2;
     const wallThick = 4;
-    const wallH = 15;
 
     [
         { x: 0, z: -boundary, w: CITY_SIZE + wallThick, d: wallThick },
@@ -1233,14 +1354,50 @@ function buildCityEnvironment() {
     ].forEach(w => {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, wallH, w.d), wallMat);
         mesh.position.set(w.x, wallH / 2, w.z);
-        scene.add(mesh);
+        worldGroup.add(mesh);
         addStaticBoxCollider(w.x, w.z, w.w, w.d, wallH);
     });
+}
+
+function buildMapEnvironment(mapKey = 'city') {
+    currentBuiltMap = mapKey;
+    clearMapEnvironment();
+
+    if (mapKey === 'forest') {
+        buildForestEnvironment();
+    } else if (mapKey === 'cemetery') {
+        buildCemeteryEnvironment();
+    } else if (mapKey === 'mall') {
+        buildMallEnvironment();
+    } else {
+        buildCityEnvironment(mapKey);
+    }
+
+    const cfg = GRAPHICS_PRESETS[currentGfxQuality] || GRAPHICS_PRESETS.medium;
+    extraPointLights.forEach(l => { l.visible = cfg.extraLights; });
+}
+
+// --- MAPS 1-3: CITY / INDUSTRIAL / FROZEN OUTPOST ---
+function buildCityEnvironment(mapKey = 'city') {
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
+        TextureFactory.createAsphaltMaterial()
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    worldGroup.add(ground);
+
+    buildPerimeterWalls(0x1e293b, 15);
 
     const blockCenters = [-60, -30, 0, 30, 60];
-    const palette = ['#1e293b', '#27272a', '#1f2430', '#2d2424', '#172033'];
+    const palette = mapKey === 'frost'
+        ? ['#1e293b', '#334155', '#1e3a5f', '#27364b']
+        : mapKey === 'industrial'
+            ? ['#292524', '#3f2e26', '#27272a', '#3b241c']
+            : ['#1e293b', '#27272a', '#1f2430', '#2d2424', '#172033'];
+
     const buildingMats = palette.map(hex => TextureFactory.createBuildingMaterial(hex, 0.36));
-    const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const sidewalkMat = new THREE.MeshLambertMaterial({ color: mapKey === 'frost' ? 0x64748b : 0x334155 });
     const trimMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
 
     const neonSigns = [
@@ -1258,20 +1415,19 @@ function buildCityEnvironment() {
                     new THREE.MeshLambertMaterial({ color: 0x475569 })
                 );
                 base.position.set(0, 0.35, 0);
-                scene.add(base);
+                worldGroup.add(base);
 
                 const obelisk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.2, 1.2), trimMat);
                 obelisk.position.set(0, 2.6, 0);
-                scene.add(obelisk);
+                worldGroup.add(obelisk);
 
                 addStaticBoxCollider(0, 0, 5.6, 5.6, 4.5);
                 return;
             }
 
-            const padSize = 20.4;
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(padSize, 0.26, padSize), sidewalkMat);
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(20.4, 0.26, 20.4), sidewalkMat);
             pad.position.set(bx, 0.13, bz);
-            scene.add(pad);
+            worldGroup.add(pad);
 
             const bWidth = 14.5 + Math.random() * 3.0;
             const bDepth = 14.5 + Math.random() * 3.0;
@@ -1282,11 +1438,11 @@ function buildCityEnvironment() {
             building.position.set(bx, bHeight / 2 + 0.26, bz);
             building.castShadow = true;
             building.receiveShadow = true;
-            scene.add(building);
+            worldGroup.add(building);
 
             const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(bWidth + 0.5, 0.7, bDepth + 0.5), trimMat);
             roofTrim.position.set(bx, bHeight + 0.6, bz);
-            scene.add(roofTrim);
+            worldGroup.add(roofTrim);
 
             const signCfg = neonSigns.find(s => s.bx === bx && s.bz === bz);
             if (signCfg) {
@@ -1297,11 +1453,11 @@ function buildCityEnvironment() {
                 );
                 const dirZ = bz < 0 ? 1 : -1;
                 signMesh.position.set(bx, 4.4, bz + dirZ * (bDepth / 2 + 0.25));
-                scene.add(signMesh);
+                worldGroup.add(signMesh);
 
                 const neonLight = new THREE.PointLight(signCfg.light, 2.0, 20, 1.5);
                 neonLight.position.set(bx, 4.2, bz + dirZ * (bDepth / 2 + 2.2));
-                scene.add(neonLight);
+                worldGroup.add(neonLight);
                 extraPointLights.push(neonLight);
             }
 
@@ -1339,6 +1495,264 @@ function buildCityEnvironment() {
     createBurningBarrel(21, 20);
 }
 
+// --- MAP 4: DARKWOOD FOREST ---
+function buildForestEnvironment() {
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
+        new THREE.MeshLambertMaterial({ color: 0x142618 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    worldGroup.add(ground);
+
+    const pathMat = new THREE.MeshLambertMaterial({ color: 0x2b2118 });
+    const pathNS = new THREE.Mesh(new THREE.PlaneGeometry(10, CITY_SIZE), pathMat);
+    pathNS.rotation.x = -Math.PI / 2;
+    pathNS.position.y = 0.02;
+    worldGroup.add(pathNS);
+
+    const pathEW = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE, 10), pathMat);
+    pathEW.rotation.x = -Math.PI / 2;
+    pathEW.position.y = 0.02;
+    worldGroup.add(pathEW);
+
+    buildPerimeterWalls(0x0f1f14, 14);
+
+    // Ranger Cabin
+    const cabinMat = new THREE.MeshLambertMaterial({ color: 0x452b18 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(9, 4.4, 7), cabinMat);
+    cabin.position.set(-18, 2.2, -18);
+    worldGroup.add(cabin);
+    const cabinRoof = new THREE.Mesh(new THREE.ConeGeometry(6.8, 2.6, 4), roofMat);
+    cabinRoof.position.set(-18, 5.7, -18);
+    cabinRoof.rotation.y = Math.PI / 4;
+    worldGroup.add(cabinRoof);
+    addStaticBoxCollider(-18, -18, 9, 7, 5);
+
+    // Campfires
+    createBurningBarrel(-7, 7);
+    createBurningBarrel(9, -8);
+    createBurningBarrel(-24, 16);
+    createBurningBarrel(24, -22);
+
+    // Pine Trees
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x3b2314 });
+    const foliageMat1 = new THREE.MeshLambertMaterial({ color: 0x13381e });
+    const foliageMat2 = new THREE.MeshLambertMaterial({ color: 0x1a4726 });
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+    const trunkGeo = new THREE.CylinderGeometry(0.32, 0.48, 4.2, 7);
+    const cone1Geo = new THREE.ConeGeometry(2.3, 4.5, 7);
+    const cone2Geo = new THREE.ConeGeometry(1.75, 3.8, 7);
+
+    for (let i = 0; i < 115; i++) {
+        const tx = (Math.random() - 0.5) * 142;
+        const tz = (Math.random() - 0.5) * 142;
+
+        if (Math.hypot(tx, tz - 8) < 11) continue;
+        if (Math.abs(tx) < 5.5 || Math.abs(tz) < 5.5) continue;
+        if (Math.hypot(tx + 18, tz + 18) < 8) continue;
+
+        const tree = new THREE.Group();
+        const scale = 0.85 + Math.random() * 0.55;
+        tree.position.set(tx, 0, tz);
+        tree.scale.set(scale, scale, scale);
+
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.y = 2.1;
+        tree.add(trunk);
+
+        const c1 = new THREE.Mesh(cone1Geo, i % 2 === 0 ? foliageMat1 : foliageMat2);
+        c1.position.y = 5.0;
+        tree.add(c1);
+
+        const c2 = new THREE.Mesh(cone2Geo, foliageMat2);
+        c2.position.y = 7.2;
+        tree.add(c2);
+
+        worldGroup.add(tree);
+        addStaticBoxCollider(tx, tz, 1.1 * scale, 1.1 * scale, 8 * scale);
+    }
+
+    // Mossy Boulders
+    for (let i = 0; i < 24; i++) {
+        const rx = (Math.random() - 0.5) * 130;
+        const rz = (Math.random() - 0.5) * 130;
+        if (Math.hypot(rx, rz - 8) < 10) continue;
+
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), rockMat);
+        rock.position.set(rx, 0.8, rz);
+        rock.rotation.set(Math.random(), Math.random(), 0);
+        worldGroup.add(rock);
+        addStaticBoxCollider(rx, rz, 2.2, 2.2, 1.8);
+    }
+}
+
+// --- MAP 5: HOLLOW CEMETERY ---
+function buildCemeteryEnvironment() {
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
+        new THREE.MeshLambertMaterial({ color: 0x161a1d })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    worldGroup.add(ground);
+
+    const aisleMat = new THREE.MeshLambertMaterial({ color: 0x2d3238 });
+    const aisle = new THREE.Mesh(new THREE.PlaneGeometry(8, CITY_SIZE), aisleMat);
+    aisle.rotation.x = -Math.PI / 2;
+    aisle.position.y = 0.02;
+    worldGroup.add(aisle);
+
+    buildPerimeterWalls(0x1e1b2e, 12);
+
+    // Central Gothic Chapel
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x3f3f46 });
+    const darkRoofMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
+
+    const chapel = new THREE.Mesh(new THREE.BoxGeometry(11, 7.5, 14), stoneMat);
+    chapel.position.set(0, 3.75, -24);
+    worldGroup.add(chapel);
+
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(3.2, 7.5, 4), darkRoofMat);
+    spire.position.set(0, 11.2, -24);
+    spire.rotation.y = Math.PI / 4;
+    worldGroup.add(spire);
+    addStaticBoxCollider(0, -24, 11, 14, 12);
+
+    // Eerie Purple Lantern Pillars
+    [-35, -15, 5, 25, 45].forEach(lz => {
+        [-5.2, 5.2].forEach(lx => {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.6, 0.65), stoneMat);
+            pillar.position.set(lx, 1.3, lz);
+            worldGroup.add(pillar);
+
+            const orb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xc084fc })
+            );
+            orb.position.set(lx, 2.85, lz);
+            worldGroup.add(orb);
+
+            const light = new THREE.PointLight(0xa855f7, 1.5, 16, 1.6);
+            light.position.set(lx, 3.1, lz);
+            worldGroup.add(light);
+            extraPointLights.push(light);
+
+            addStaticBoxCollider(lx, lz, 0.8, 0.8, 3);
+        });
+    });
+
+    // Side Crypts
+    [[-34, -20], [34, -20], [-34, 22], [34, 22]].forEach(([cx, cz]) => {
+        const crypt = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.5, 8.5), stoneMat);
+        crypt.position.set(cx, 2.25, cz);
+        worldGroup.add(crypt);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.2, 4), darkRoofMat);
+        roof.position.set(cx, 5.6, cz);
+        roof.rotation.y = Math.PI / 4;
+        worldGroup.add(roof);
+        addStaticBoxCollider(cx, cz, 7.5, 8.5, 6);
+    });
+
+    // Gravestones
+    const graveGeo = new THREE.BoxGeometry(1.1, 1.55, 0.35);
+    for (let gx = -56; gx <= 56; gx += 7.5) {
+        for (let gz = -56; gz <= 56; gz += 8) {
+            if (Math.abs(gx) < 8) continue;
+            if (Math.hypot(gx, gz + 24) < 12) continue;
+            if (Math.abs(Math.abs(gx) - 34) < 7 && Math.abs(Math.abs(gz) - 21) < 7) continue;
+
+            const stone = new THREE.Mesh(graveGeo, stoneMat);
+            stone.position.set(gx + (Math.random() - 0.5) * 1.2, 0.77, gz + (Math.random() - 0.5) * 1.2);
+            stone.rotation.z = (Math.random() - 0.5) * 0.18;
+            worldGroup.add(stone);
+            addStaticBoxCollider(stone.position.x, stone.position.z, 1.2, 0.6, 1.6);
+        }
+    }
+}
+
+// --- MAP 6: ABANDONED MALL ---
+function buildMallEnvironment() {
+    const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
+        new THREE.MeshLambertMaterial({ color: 0x292524 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    worldGroup.add(floor);
+
+    const tileStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, CITY_SIZE),
+        new THREE.MeshLambertMaterial({ color: 0x44403c })
+    );
+    tileStrip.rotation.x = -Math.PI / 2;
+    tileStrip.position.y = 0.02;
+    worldGroup.add(tileStrip);
+
+    buildPerimeterWalls(0x1f1924, 16);
+
+    // Central Dry Fountain
+    const fountainMat = new THREE.MeshLambertMaterial({ color: 0x78716c });
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 1.1, 16), fountainMat);
+    basin.position.set(0, 0.55, -2);
+    worldGroup.add(basin);
+
+    const tier = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.0, 2.4, 12), fountainMat);
+    tier.position.set(0, 1.7, -2);
+    worldGroup.add(tier);
+    addStaticBoxCollider(0, -2, 8.2, 8.2, 3.0);
+
+    // Storefronts
+    const storeMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const stores = [
+        { x: -34, z: -38, text: 'TECH ZONE', bg: '#0f172a', glow: '#38bdf8', light: 0x38bdf8 },
+        { x: -34, z: 0, text: 'FOOD COURT', bg: '#3f1018', glow: '#fb7185', light: 0xfb7185 },
+        { x: -34, z: 38, text: 'SPORT GEAR', bg: '#062c22', glow: '#34d399', light: 0x34d399 },
+        { x: 34, z: -38, text: 'CINEMA 8', bg: '#2e1065', glow: '#c084fc', light: 0xc084fc },
+        { x: 34, z: 0, text: 'FASHION', bg: '#3b0764', glow: '#f472b6', light: 0xf472b6 },
+        { x: 34, z: 38, text: 'ARCADE MAX', bg: '#422006', glow: '#fbbf24', light: 0xfbbf24 }
+    ];
+
+    stores.forEach(st => {
+        const shop = new THREE.Mesh(new THREE.BoxGeometry(18, 11, 24), storeMat);
+        shop.position.set(st.x, 5.5, st.z);
+        worldGroup.add(shop);
+        addStaticBoxCollider(st.x, st.z, 18, 24, 11);
+
+        const signTex = TextureFactory.createNeonSignTexture(st.text, st.bg, st.glow);
+        const sign = new THREE.Mesh(
+            new THREE.BoxGeometry(0.4, 2.0, 9.0),
+            new THREE.MeshBasicMaterial({ map: signTex })
+        );
+        const faceDir = st.x < 0 ? 1 : -1;
+        sign.position.set(st.x + faceDir * 9.25, 6.2, st.z);
+        worldGroup.add(sign);
+
+        const light = new THREE.PointLight(st.light, 2.1, 24, 1.5);
+        light.position.set(st.x + faceDir * 11.5, 5.8, st.z);
+        worldGroup.add(light);
+        extraPointLights.push(light);
+    });
+
+    // Support Columns
+    const colMat = new THREE.MeshLambertMaterial({ color: 0x57534e });
+    [-42, -18, 18, 42].forEach(cz => {
+        [-14, 14].forEach(cx => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 14, 10), colMat);
+            col.position.set(cx, 7, cz);
+            worldGroup.add(col);
+            addStaticBoxCollider(cx, cz, 1.9, 1.9, 14);
+        });
+    });
+
+    createJerseyBarrier(0, 18, 0);
+    createJerseyBarrier(0, -22, 0);
+    createBurningBarrel(-11, 12);
+    createBurningBarrel(11, -14);
+}
+
 const SHARED_POLE_MAT = new THREE.MeshLambertMaterial({ color: 0x334155 });
 const SHARED_WHEEL_MAT = new THREE.MeshLambertMaterial({ color: 0x111111 });
 const SHARED_GLASS_MAT = new THREE.MeshLambertMaterial({ color: 0x0f172a });
@@ -1364,7 +1778,7 @@ function createStreetLamp(x, z) {
     group.add(light);
     extraPointLights.push(light);
 
-    scene.add(group);
+    worldGroup.add(group);
     addStaticBoxCollider(x, z, 0.6, 0.6, 7.6);
 }
 
@@ -1390,7 +1804,7 @@ function createSedan(x, z, rotY, colorHex) {
         car.add(tire);
     });
 
-    scene.add(car);
+    worldGroup.add(car);
     const rot90 = Math.abs(Math.sin(rotY)) > 0.7;
     addStaticBoxCollider(x, z, rot90 ? 4.4 : 2.3, rot90 ? 2.3 : 4.4, 1.6);
 }
@@ -1438,7 +1852,7 @@ function createPoliceCruiser(x, z, rotY) {
         car.add(tire);
     });
 
-    scene.add(car);
+    worldGroup.add(car);
     const rot90 = Math.abs(Math.sin(rotY)) > 0.7;
     addStaticBoxCollider(x, z, rot90 ? 4.5 : 2.35, rot90 ? 2.35 : 4.5, 1.8);
 }
@@ -1463,7 +1877,7 @@ function createDeliveryVan(x, z, rotY) {
         van.add(tire);
     });
 
-    scene.add(van);
+    worldGroup.add(van);
     const rot90 = Math.abs(Math.sin(rotY)) > 0.7;
     addStaticBoxCollider(x, z, rot90 ? 4.9 : 2.5, rot90 ? 2.5 : 4.9, 2.3);
 }
@@ -1475,7 +1889,7 @@ function createJerseyBarrier(x, z, rotY) {
     );
     mesh.position.set(x, 0.475, z);
     mesh.rotation.y = rotY;
-    scene.add(mesh);
+    worldGroup.add(mesh);
 
     const rot90 = Math.abs(Math.sin(rotY)) > 0.7;
     addStaticBoxCollider(x, z, rot90 ? 0.75 : 3.2, rot90 ? 3.2 : 0.75, 1.0);
@@ -1488,7 +1902,7 @@ function createDumpster(x, z, rotY) {
     );
     mesh.position.set(x, 0.675, z);
     mesh.rotation.y = rotY;
-    scene.add(mesh);
+    worldGroup.add(mesh);
     addStaticBoxCollider(x, z, 2.4, 1.5, 1.4);
 }
 
@@ -1498,18 +1912,18 @@ function createBurningBarrel(x, z) {
         SHARED_POLE_MAT
     );
     barrel.position.set(x, 0.525, z);
-    scene.add(barrel);
+    worldGroup.add(barrel);
 
     const fireCore = new THREE.Mesh(
         new THREE.ConeGeometry(0.32, 0.55, 7),
         new THREE.MeshBasicMaterial({ color: 0xf97316 })
     );
     fireCore.position.set(x, 1.15, z);
-    scene.add(fireCore);
+    worldGroup.add(fireCore);
 
     const fireLight = new THREE.PointLight(0xf97316, 1.8, 13, 1.6);
     fireLight.position.set(x, 1.5, z);
-    scene.add(fireLight);
+    worldGroup.add(fireLight);
     extraPointLights.push(fireLight);
 
     burningBarrels.push({ x, z, fireCore, fireLight, phase: Math.random() * 10 });
@@ -1701,7 +2115,7 @@ function spawnZombieAtPerimeter() {
     const streetCoords = [-45, -15, 15, 45];
     let bestPos = new THREE.Vector3(45, 0, 45);
 
-    for (let attempt = 0; attempt < 12; attempt++) {
+    for (let attempt = 0; attempt < 15; attempt++) {
         const useXStreet = Math.random() > 0.5;
         const sx = useXStreet
             ? streetCoords[Math.floor(Math.random() * streetCoords.length)]
@@ -1711,7 +2125,7 @@ function spawnZombieAtPerimeter() {
             : (Math.random() - 0.5) * 130;
 
         const candidate = new THREE.Vector3(sx, 0, sz);
-        if (candidate.distanceTo(player.position) > 24 && !checkCollisionXZ(sx, sz, 0.75)) {
+        if (candidate.distanceTo(player.position) > 22 && !checkCollisionXZ(sx, sz, 0.75)) {
             bestPos = candidate;
             break;
         }
@@ -1837,9 +2251,9 @@ function shootWeapon() {
     const zombieHits = raycaster.intersectObjects(zombieMeshes, false);
 
     let wallDist = 150;
-    const envHits = raycaster.intersectObjects(scene.children, false);
+    const envHits = raycaster.intersectObjects(worldGroup.children, true);
     for (const hit of envHits) {
-        if (hit.object.geometry && hit.object.geometry.type === 'BoxGeometry' && hit.distance < wallDist) {
+        if (hit.object.isMesh && hit.distance < wallDist) {
             wallDist = hit.distance;
         }
     }
@@ -2338,9 +2752,20 @@ function applyDeploymentPreview() {
     if (scene) {
         scene.background = new THREE.Color(mapCfg.bg);
         scene.fog = new THREE.FogExp2(mapCfg.fog, mapCfg.fogDensity);
+        if (currentBuiltMap !== mapKey) {
+            buildMapEnvironment(mapKey);
+        }
     }
     if (ambientDustPoints) {
-        ambientDustPoints.material.color.setHex(mapKey === 'frost' ? 0xe0f2fe : mapKey === 'industrial' ? 0xfdba74 : 0x94a3b8);
+        const dustColors = {
+            frost: 0xe0f2fe,
+            industrial: 0xfdba74,
+            forest: 0x86efac,
+            cemetery: 0xd8b4fe,
+            mall: 0xfda4af,
+            city: 0x94a3b8
+        };
+        ambientDustPoints.material.color.setHex(dustColors[mapKey] || 0x94a3b8);
         ambientDustPoints.material.size = mapKey === 'frost' ? 0.24 : 0.16;
     }
 }

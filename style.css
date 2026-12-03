@@ -261,6 +261,21 @@ html {
     background: linear-gradient(110deg, #0c4a6e, #111827 75%);
 }
 
+.map-preview.preview-forest {
+    border-color: #22c55e88;
+    background: linear-gradient(110deg, #052e16, #111827 75%);
+}
+
+.map-preview.preview-cemetery {
+    border-color: #a855f788;
+    background: linear-gradient(110deg, #2e1065, #111827 75%);
+}
+
+.map-preview.preview-mall {
+    border-color: #f43f5e88;
+    background: linear-gradient(110deg, #4c0519, #111827 75%);
+}
+
 .map-preview:after {
     content: '';
     position: absolute;
