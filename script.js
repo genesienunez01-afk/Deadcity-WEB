@@ -577,6 +577,15 @@ const sprintVignette = document.getElementById('sprint-vignette');
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
+const touchControls = document.getElementById('touch-controls');
+const touchJoystick = document.getElementById('touch-joystick');
+const touchJoystickKnob = document.getElementById('touch-joystick-knob');
+const touchLookArea = document.getElementById('touch-look-area');
+const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+let movePointerId = null;
+let lookPointerId = null;
+let lastLookX = 0;
+let lastLookY = 0;
 
 // --- 4. WEB-ID MULTIPLAYER ENGINE (PEERJS WEBRTC) ---
 class MultiplayerManager {
@@ -2389,12 +2398,62 @@ function requestPlay() {
     if (gameState === 'START' || gameState === 'GAMEOVER') {
         resetGame();
     }
-    canvas.requestPointerLock();
+    if (isTouchDevice) {
+        showGameplay();
+    } else {
+        canvas.requestPointerLock();
+    }
+}
+
+function showGameplay() {
+    gameState = 'PLAYING';
+    startScreen.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+    crosshair.classList.remove('hidden');
+    touchControls.classList.toggle('active', isTouchDevice);
+    clock.getDelta();
+}
+
+function clearControlInputs() {
+    Object.keys(keys).forEach((key) => { keys[key] = false; });
+    isMouseDown = false;
+    movePointerId = null;
+    lookPointerId = null;
+    touchJoystickKnob.style.transform = 'translate(0, 0)';
+}
+
+function pauseGame() {
+    if (gameState !== 'PLAYING') return;
+    gameState = 'PAUSED';
+    clearControlInputs();
+    hud.classList.add('hidden');
+    crosshair.classList.add('hidden');
+    touchControls.classList.remove('active');
+    pauseScreen.classList.remove('hidden');
+    if (document.pointerLockElement === canvas) {
+        document.exitPointerLock();
+    }
+}
+
+function returnToMainMenu() {
+    gameState = 'START';
+    clearControlInputs();
+    if (document.pointerLockElement === canvas) {
+        document.exitPointerLock();
+    }
+    hud.classList.add('hidden');
+    crosshair.classList.add('hidden');
+    touchControls.classList.remove('active');
+    pauseScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
 }
 
 function triggerGameOver() {
     gameState = 'GAMEOVER';
-    isMouseDown = false;
+    clearControlInputs();
     if (document.pointerLockElement === canvas) {
         document.exitPointerLock();
     }
@@ -2404,27 +2463,16 @@ function triggerGameOver() {
 
     hud.classList.add('hidden');
     crosshair.classList.add('hidden');
+    touchControls.classList.remove('active');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.remove('hidden');
 }
 
 document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === canvas) {
-        gameState = 'PLAYING';
-        startScreen.classList.add('hidden');
-        pauseScreen.classList.add('hidden');
-        gameoverScreen.classList.add('hidden');
-        hud.classList.remove('hidden');
-        crosshair.classList.remove('hidden');
-        clock.getDelta();
-    } else {
-        isMouseDown = false;
-        if (gameState === 'PLAYING') {
-            gameState = 'PAUSED';
-            hud.classList.add('hidden');
-            crosshair.classList.add('hidden');
-            pauseScreen.classList.remove('hidden');
-        }
+        showGameplay();
+    } else if (gameState === 'PLAYING') {
+        pauseGame();
     }
 });
 
@@ -2470,13 +2518,115 @@ document.addEventListener('keyup', (event) => {
     if (code === 'ShiftLeft' || code === 'ShiftRight') keys.shift = false;
 });
 
+touchJoystick.addEventListener('pointerdown', (event) => {
+    if (gameState !== 'PLAYING' || event.pointerType !== 'touch') return;
+    event.preventDefault();
+    movePointerId = event.pointerId;
+    touchJoystick.setPointerCapture(event.pointerId);
+    updateTouchJoystick(event);
+});
+
+touchJoystick.addEventListener('pointermove', (event) => {
+    if (event.pointerId === movePointerId) updateTouchJoystick(event);
+});
+
+function updateTouchJoystick(event) {
+    const rect = touchJoystick.getBoundingClientRect();
+    const maxDistance = 42;
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    const distance = Math.hypot(dx, dy);
+    const scale = distance > maxDistance ? maxDistance / distance : 1;
+    const x = dx * scale;
+    const y = dy * scale;
+    touchJoystickKnob.style.transform = `translate(${x}px, ${y}px)`;
+    keys.a = x < -12;
+    keys.d = x > 12;
+    keys.w = y < -12;
+    keys.s = y > 12;
+}
+
+function releaseTouchJoystick(event) {
+    if (event.pointerId !== movePointerId) return;
+    movePointerId = null;
+    keys.w = false;
+    keys.a = false;
+    keys.s = false;
+    keys.d = false;
+    touchJoystickKnob.style.transform = 'translate(0, 0)';
+}
+
+touchJoystick.addEventListener('pointerup', releaseTouchJoystick);
+touchJoystick.addEventListener('pointercancel', releaseTouchJoystick);
+
+touchLookArea.addEventListener('pointerdown', (event) => {
+    if (gameState !== 'PLAYING' || event.pointerType !== 'touch') return;
+    event.preventDefault();
+    lookPointerId = event.pointerId;
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+    touchLookArea.setPointerCapture(event.pointerId);
+});
+
+touchLookArea.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== lookPointerId) return;
+    const sensitivity = 0.006;
+    player.yaw -= (event.clientX - lastLookX) * sensitivity;
+    player.pitch -= (event.clientY - lastLookY) * sensitivity;
+    const maxPitch = Math.PI / 2 - 0.05;
+    player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+});
+
+function releaseTouchLook(event) {
+    if (event.pointerId === lookPointerId) lookPointerId = null;
+}
+
+touchLookArea.addEventListener('pointerup', releaseTouchLook);
+touchLookArea.addEventListener('pointercancel', releaseTouchLook);
+
+document.querySelectorAll('[data-touch-action]').forEach((button) => {
+    const action = button.dataset.touchAction;
+    button.addEventListener('pointerdown', (event) => {
+        if (gameState !== 'PLAYING' || event.pointerType !== 'touch') return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.setPointerCapture(event.pointerId);
+        if (action === 'fire') {
+            isMouseDown = true;
+            shootWeapon();
+        } else if (action === 'jump') {
+            keys.space = true;
+        } else if (action === 'sprint') {
+            keys.shift = true;
+        } else if (action === 'reload') {
+            startReload();
+        } else if (action === 'flashlight') {
+            toggleFlashlight();
+        }
+    });
+
+    const releaseAction = (event) => {
+        if (action === 'fire') isMouseDown = false;
+        if (action === 'jump') keys.space = false;
+        if (action === 'sprint') keys.shift = false;
+    };
+    button.addEventListener('pointerup', releaseAction);
+    button.addEventListener('pointercancel', releaseAction);
+});
+
+document.getElementById('touch-pause').addEventListener('click', pauseGame);
 document.getElementById('btn-start').addEventListener('click', requestPlay);
 document.getElementById('btn-resume').addEventListener('click', requestPlay);
 document.getElementById('btn-play-again').addEventListener('click', requestPlay);
 document.getElementById('btn-restart-pause').addEventListener('click', () => {
     resetGame();
-    canvas.requestPointerLock();
+    if (isTouchDevice) showGameplay();
+    else canvas.requestPointerLock();
 });
+document.getElementById('btn-menu-pause').addEventListener('click', returnToMainMenu);
+document.getElementById('btn-menu-gameover').addEventListener('click', returnToMainMenu);
 
 document.getElementById('map-select').addEventListener('change', applyDeploymentPreview);
 document.getElementById('level-select').addEventListener('change', applyDeploymentPreview);
