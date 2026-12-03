@@ -63,7 +63,6 @@ class SoundEngine {
         const vol = this.bgmVolume * 0.22;
 
         if (mapKey === 'city') {
-            // Thrilling dark neon synth-pulse + distant siren sweep
             const bassNotes = [55, 55, 65.41, 55, 49, 49, 58.27, 51.91];
             const freq = bassNotes[step % bassNotes.length];
             const osc = this.ctx.createOscillator();
@@ -85,7 +84,6 @@ class SoundEngine {
             osc.start(now);
             osc.stop(now + 0.28);
 
-            // Heartbeat thump every 4 steps
             if (step % 4 === 0) {
                 const kick = this.ctx.createOscillator();
                 const kGain = this.ctx.createGain();
@@ -100,7 +98,6 @@ class SoundEngine {
                 kick.stop(now + 0.17);
             }
         } else if (mapKey === 'industrial') {
-            // Heavy industrial war-drum & metallic anvil rhythm
             const subNotes = [41.2, 41.2, 43.65, 38.89];
             const freq = subNotes[step % subNotes.length];
             const osc = this.ctx.createOscillator();
@@ -131,7 +128,6 @@ class SoundEngine {
                 clang.stop(now + 0.23);
             }
         } else if (mapKey === 'frost') {
-            // Sub-zero arctic wind howl + eerie crystalline chime
             if (step % 4 === 0 && this.noiseBuffer) {
                 const wind = this.ctx.createBufferSource();
                 wind.buffer = this.noiseBuffer;
@@ -701,7 +697,7 @@ const burningBarrels = [];
 const extraPointLights = [];
 let ambientDustPoints;
 
-// Shared Low-Lag Geometries & Materials for Zombies & Allies
+// Shared Low-Lag Geometries for Zombies & Allies
 const SHARED_GEO = {
     zombieLeg: new THREE.CapsuleGeometry(0.11, 0.56, 4, 8),
     zombieTorso: new THREE.CylinderGeometry(0.32, 0.27, 0.88, 10),
@@ -729,8 +725,8 @@ const touchJoystick = document.getElementById('touch-joystick');
 const touchJoystickKnob = document.getElementById('touch-joystick-knob');
 const touchLookArea = document.getElementById('touch-look-area');
 
-let movePointerId = null;
-let lookPointerId = null;
+let moveTouchId = null;
+let lookTouchId = null;
 let lastLookX = 0;
 let lastLookY = 0;
 
@@ -1109,7 +1105,6 @@ function applyGraphicsQuality(qualityKey) {
         ambientDustPoints.geometry.setDrawRange(0, cfg.dustCount);
     }
 
-    // Update Settings Modal UI
     document.querySelectorAll('.gfx-btn').forEach(btn => {
         const active = btn.dataset.gfx === qualityKey;
         btn.className = active
@@ -1614,7 +1609,6 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
     group.scale.set(scale, scale, scale);
 
     const skinMat = zombieSkinMats[archetype];
-    // Clone shirt material only if hit flash is used, or share base + emissive
     const shirtMat = clothMatCache[Math.floor(Math.random() * clothMatCache.length)].clone();
     const eyeMat = archetype === 'RUNNER' ? eyeYellowMat : eyeRedMat;
 
@@ -1972,7 +1966,6 @@ function updateGame(dt) {
 
     const cls = CHARACTER_CLASSES[player.survivorClass] || CHARACTER_CLASSES.ranger;
 
-    // Medic passive health regeneration
     if (cls.regenPerSec > 0 && player.health < player.maxHealth) {
         player.health = Math.min(player.maxHealth, player.health + cls.regenPerSec * dt);
         updateHUD();
@@ -2088,7 +2081,6 @@ function updateGame(dt) {
         }
     }
 
-    // Zombie AI & Animations
     for (let i = zombies.length - 1; i >= 0; i--) {
         const z = zombies[i];
 
@@ -2179,7 +2171,6 @@ function updateGame(dt) {
         }
     }
 
-    // Pickups
     for (let i = pickups.length - 1; i >= 0; i--) {
         const p = pickups[i];
         p.life -= dt;
@@ -2261,7 +2252,6 @@ function updateEnvironmentAnimations(elapsed, dt) {
     if (ambientDustPoints) {
         const mapKey = document.getElementById('map-select')?.value || 'city';
         if (mapKey === 'frost') {
-            // Snowfall drift on Frostfall
             ambientDustPoints.position.y -= dt * 2.4;
             if (ambientDustPoints.position.y < -8) ambientDustPoints.position.y = 6;
             ambientDustPoints.rotation.y = elapsed * 0.04;
@@ -2318,7 +2308,7 @@ function updateHUD() {
     }
 }
 
-// --- 11. DEPLOYMENT PRESETS, SETTINGS & MOBILE TOUCH LOOK ---
+// --- 11. DEPLOYMENT PRESETS, SETTINGS & MOBILE MULTI-TOUCH LOOK ---
 function applyDeploymentPreview() {
     const mapKey = document.getElementById('map-select')?.value || 'city';
     const lvlKey = document.getElementById('level-select')?.value || '1';
@@ -2434,12 +2424,24 @@ function showGameplay() {
     clock.getDelta();
 }
 
+function resetJoystick() {
+    moveTouchId = null;
+    keys.w = false;
+    keys.a = false;
+    keys.s = false;
+    keys.d = false;
+    touchJoystickKnob.style.transform = 'translate(0, 0)';
+}
+
+function resetLookTouch() {
+    lookTouchId = null;
+}
+
 function clearControlInputs() {
     Object.keys(keys).forEach((key) => { keys[key] = false; });
     isMouseDown = false;
-    movePointerId = null;
-    lookPointerId = null;
-    touchJoystickKnob.style.transform = 'translate(0, 0)';
+    resetJoystick();
+    resetLookTouch();
 }
 
 function pauseGame() {
@@ -2540,98 +2542,130 @@ document.addEventListener('keyup', (event) => {
     if (code === 'ShiftLeft' || code === 'ShiftRight') keys.shift = false;
 });
 
-// --- MOBILE TOUCH JOYSTICK ---
-touchJoystick.addEventListener('pointerdown', (event) => {
-    if (gameState !== 'PLAYING') return;
-    event.preventDefault();
-    event.stopPropagation();
-    movePointerId = event.pointerId;
-    touchJoystick.setPointerCapture(event.pointerId);
-    updateTouchJoystick(event);
-});
-
-touchJoystick.addEventListener('pointermove', (event) => {
-    if (event.pointerId === movePointerId) {
-        event.preventDefault();
-        updateTouchJoystick(event);
-    }
-});
-
-function updateTouchJoystick(event) {
+// --- RELIABLE MULTI-TOUCH JOYSTICK & LOOK ENGINE (PORTRAIT + LANDSCAPE) ---
+function handleJoystickMove(clientX, clientY) {
     const rect = touchJoystick.getBoundingClientRect();
-    const maxDistance = 42;
-    const dx = event.clientX - (rect.left + rect.width / 2);
-    const dy = event.clientY - (rect.top + rect.height / 2);
+    const maxDistance = rect.width * 0.34;
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
     const distance = Math.hypot(dx, dy);
     const scale = distance > maxDistance ? maxDistance / distance : 1;
     const x = dx * scale;
     const y = dy * scale;
     touchJoystickKnob.style.transform = `translate(${x}px, ${y}px)`;
-    keys.a = x < -12;
-    keys.d = x > 12;
-    keys.w = y < -12;
-    keys.s = y > 12;
+
+    const deadzone = maxDistance * 0.28;
+    keys.a = x < -deadzone;
+    keys.d = x > deadzone;
+    keys.w = y < -deadzone;
+    keys.s = y > deadzone;
 }
 
-function releaseTouchJoystick(event) {
-    if (event.pointerId !== movePointerId) return;
-    movePointerId = null;
-    keys.w = false;
-    keys.a = false;
-    keys.s = false;
-    keys.d = false;
-    touchJoystickKnob.style.transform = 'translate(0, 0)';
-}
-
-touchJoystick.addEventListener('pointerup', releaseTouchJoystick);
-touchJoystick.addEventListener('pointercancel', releaseTouchJoystick);
-
-// --- FIXED MOBILE FULLSCREEN TOUCH LOOK ---
-touchLookArea.addEventListener('pointerdown', (event) => {
+touchJoystick.addEventListener('touchstart', (e) => {
     if (gameState !== 'PLAYING') return;
-    if (event.pointerId === movePointerId || lookPointerId !== null) return;
-    event.preventDefault();
-    lookPointerId = event.pointerId;
-    lastLookX = event.clientX;
-    lastLookY = event.clientY;
-    try {
-        touchLookArea.setPointerCapture(event.pointerId);
-    } catch (_) {}
-});
-
-touchLookArea.addEventListener('pointermove', (event) => {
-    if (event.pointerId !== lookPointerId || gameState !== 'PLAYING') return;
-    event.preventDefault();
-    const dx = event.clientX - lastLookX;
-    const dy = event.clientY - lastLookY;
-    const sensitivity = 0.0052 * lookSensitivityScale;
-    player.yaw -= dx * sensitivity;
-    player.pitch -= dy * sensitivity;
-    const maxPitch = Math.PI / 2 - 0.05;
-    player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
-    lastLookX = event.clientX;
-    lastLookY = event.clientY;
-});
-
-function releaseTouchLook(event) {
-    if (event.pointerId === lookPointerId) {
-        lookPointerId = null;
+    e.preventDefault();
+    e.stopPropagation();
+    if (moveTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        moveTouchId = t.identifier;
+        handleJoystickMove(t.clientX, t.clientY);
     }
-}
+}, { passive: false });
 
-touchLookArea.addEventListener('pointerup', releaseTouchLook);
-touchLookArea.addEventListener('pointercancel', releaseTouchLook);
+touchJoystick.addEventListener('touchmove', (e) => {
+    if (moveTouchId === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === moveTouchId) {
+            handleJoystickMove(t.clientX, t.clientY);
+            break;
+        }
+    }
+}, { passive: false });
 
-// --- MOBILE ACTION BUTTONS ---
+touchJoystick.addEventListener('touchend', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === moveTouchId) {
+            resetJoystick();
+            break;
+        }
+    }
+});
+touchJoystick.addEventListener('touchcancel', resetJoystick);
+
+touchLookArea.addEventListener('touchstart', (e) => {
+    if (gameState !== 'PLAYING') return;
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier !== moveTouchId && lookTouchId === null) {
+            lookTouchId = t.identifier;
+            lastLookX = t.clientX;
+            lastLookY = t.clientY;
+            break;
+        }
+    }
+}, { passive: false });
+
+touchLookArea.addEventListener('touchmove', (e) => {
+    if (gameState !== 'PLAYING' || lookTouchId === null) return;
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookTouchId) {
+            const dx = t.clientX - lastLookX;
+            const dy = t.clientY - lastLookY;
+
+            if (Math.abs(dx) < 180 && Math.abs(dy) < 180) {
+                const sensitivity = 0.0055 * lookSensitivityScale;
+                player.yaw -= dx * sensitivity;
+                player.pitch -= dy * sensitivity;
+                const maxPitch = Math.PI / 2 - 0.05;
+                player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+            }
+
+            lastLookX = t.clientX;
+            lastLookY = t.clientY;
+            break;
+        }
+    }
+}, { passive: false });
+
+touchLookArea.addEventListener('touchend', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === lookTouchId) {
+            resetLookTouch();
+            break;
+        }
+    }
+});
+touchLookArea.addEventListener('touchcancel', resetLookTouch);
+
+window.addEventListener('touchend', (e) => {
+    if (e.touches.length === 0) {
+        resetJoystick();
+        resetLookTouch();
+    }
+});
+
+// --- MOBILE ACTION BUTTONS (WITH AIM-WHILE-FIRING SUPPORT) ---
 document.querySelectorAll('[data-touch-action]').forEach((button) => {
     const action = button.dataset.touchAction;
-    button.addEventListener('pointerdown', (event) => {
+    let btnTouchId = null;
+    let btnLastX = 0;
+    let btnLastY = 0;
+
+    button.addEventListener('touchstart', (e) => {
         if (gameState !== 'PLAYING') return;
-        event.preventDefault();
-        event.stopPropagation();
-        try {
-            button.setPointerCapture(event.pointerId);
-        } catch (_) {}
+        e.preventDefault();
+        e.stopPropagation();
+        const t = e.changedTouches[0];
+        btnTouchId = t.identifier;
+        btnLastX = t.clientX;
+        btnLastY = t.clientY;
+
         if (action === 'fire') {
             isMouseDown = true;
             shootWeapon();
@@ -2644,15 +2678,43 @@ document.querySelectorAll('[data-touch-action]').forEach((button) => {
         } else if (action === 'flashlight') {
             toggleFlashlight();
         }
-    });
+    }, { passive: false });
 
-    const releaseAction = () => {
-        if (action === 'fire') isMouseDown = false;
-        if (action === 'jump') keys.space = false;
-        if (action === 'sprint') keys.shift = false;
+    button.addEventListener('touchmove', (e) => {
+        if (gameState !== 'PLAYING' || action !== 'fire' || btnTouchId === null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === btnTouchId) {
+                const dx = t.clientX - btnLastX;
+                const dy = t.clientY - btnLastY;
+                const sensitivity = 0.0052 * lookSensitivityScale;
+                player.yaw -= dx * sensitivity;
+                player.pitch -= dy * sensitivity;
+                const maxPitch = Math.PI / 2 - 0.05;
+                player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+                btnLastX = t.clientX;
+                btnLastY = t.clientY;
+                break;
+            }
+        }
+    }, { passive: false });
+
+    const endBtn = (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === btnTouchId) {
+                btnTouchId = null;
+                if (action === 'fire') isMouseDown = false;
+                if (action === 'jump') keys.space = false;
+                if (action === 'sprint') keys.shift = false;
+                break;
+            }
+        }
     };
-    button.addEventListener('pointerup', releaseAction);
-    button.addEventListener('pointercancel', releaseAction);
+
+    button.addEventListener('touchend', endBtn);
+    button.addEventListener('touchcancel', endBtn);
 });
 
 // --- UI & SETTINGS EVENT LISTENERS ---
@@ -2713,11 +2775,18 @@ document.getElementById('btn-copy-id').addEventListener('click', async () => {
     }
 });
 
-window.addEventListener('resize', () => {
+function handleViewportResize() {
     if (!camera || !renderer) return;
+    resetJoystick();
+    resetLookTouch();
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+    setTimeout(handleViewportResize, 120);
 });
 
 function animate() {
