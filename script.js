@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 /**
  * ============================================================================
- * DEAD CITY 3D - Optimized Mobile/Desktop FPS + Map BGM + Graphics Settings
- * Maps: Neon District, Iron Yard, Frozen Outpost, Darkwood Forest,
- *       Hollow Cemetery, Abandoned Mall
+ * DEAD CITY 3D - Complete Tactical Zombie Survival FPS
+ * Maps: Neon District, Darkwood Forest, Hollow Cemetery, Abandoned Mall
+ * Zombies: Shambler, Jogger (2x Speed), Gunner (2x HP), Aggression (Explosive DoT + Blur)
  * ============================================================================
  */
 
@@ -47,8 +47,6 @@ class SoundEngine {
         this.bgmStep = 0;
         const tempoMap = {
             city: 300,
-            industrial: 340,
-            frost: 460,
             forest: 420,
             cemetery: 500,
             mall: 360
@@ -106,72 +104,6 @@ class SoundEngine {
                 kGain.connect(this.ctx.destination);
                 kick.start(now);
                 kick.stop(now + 0.17);
-            }
-        } else if (mapKey === 'industrial') {
-            const subNotes = [41.2, 41.2, 43.65, 38.89];
-            const freq = subNotes[step % subNotes.length];
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, now);
-            gain.gain.setValueAtTime(vol * 1.3, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.32);
-
-            if (step % 4 === 2 && this.noiseBuffer) {
-                const clang = this.ctx.createBufferSource();
-                clang.buffer = this.noiseBuffer;
-                const bandpass = this.ctx.createBiquadFilter();
-                bandpass.type = 'bandpass';
-                bandpass.frequency.setValueAtTime(920, now);
-                bandpass.Q.value = 6.5;
-                const cGain = this.ctx.createGain();
-                cGain.gain.setValueAtTime(vol * 0.75, now);
-                cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-                clang.connect(bandpass);
-                bandpass.connect(cGain);
-                cGain.connect(this.ctx.destination);
-                clang.start(now);
-                clang.stop(now + 0.23);
-            }
-        } else if (mapKey === 'frost') {
-            if (step % 4 === 0 && this.noiseBuffer) {
-                const wind = this.ctx.createBufferSource();
-                wind.buffer = this.noiseBuffer;
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.frequency.setValueAtTime(380, now);
-                filter.frequency.linearRampToValueAtTime(620, now + 0.9);
-                filter.frequency.linearRampToValueAtTime(340, now + 1.7);
-                filter.Q.value = 3.5;
-
-                const wGain = this.ctx.createGain();
-                wGain.gain.setValueAtTime(0.001, now);
-                wGain.gain.linearRampToValueAtTime(vol * 0.9, now + 0.6);
-                wGain.gain.exponentialRampToValueAtTime(0.001, now + 1.75);
-
-                wind.connect(filter);
-                filter.connect(wGain);
-                wGain.connect(this.ctx.destination);
-                wind.start(now);
-                wind.stop(now + 1.8);
-            }
-
-            const iceNotes = [220, 261.63, 329.63, 246.94, 196, 293.66];
-            if (step % 2 === 0) {
-                const chime = this.ctx.createOscillator();
-                const cGain = this.ctx.createGain();
-                chime.type = 'sine';
-                chime.frequency.setValueAtTime(iceNotes[(step / 2) % iceNotes.length], now);
-                cGain.gain.setValueAtTime(vol * 0.55, now);
-                cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-                chime.connect(cGain);
-                cGain.connect(this.ctx.destination);
-                chime.start(now);
-                chime.stop(now + 0.44);
             }
         } else if (mapKey === 'forest') {
             const notes = [82.41, 98.0, 73.42, 82.41, 65.41, 73.42];
@@ -395,6 +327,42 @@ class SoundEngine {
         osc.stop(now + 0.3);
     }
 
+    playExplosion() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.exponentialRampToValueAtTime(22, now + 0.55);
+        gain.gain.setValueAtTime(0.65, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.62);
+
+        if (this.noiseBuffer) {
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(620, now);
+            filter.frequency.exponentialRampToValueAtTime(110, now + 0.5);
+
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.7, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            noise.start(now);
+            noise.stop(now + 0.56);
+        }
+    }
+
     playJump() {
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
@@ -430,7 +398,7 @@ class SoundEngine {
 
 const sound = new SoundEngine();
 
-// --- 2. LIGHTWEIGHT SMOOTH TEXTURE GENERATOR (MOBILE OPTIMIZED) ---
+// --- 2. LIGHTWEIGHT SMOOTH TEXTURE GENERATOR ---
 class TextureFactory {
     static createBuildingMaterial(baseHex, litChance = 0.34) {
         const w = 256;
@@ -585,7 +553,7 @@ class TextureFactory {
     }
 }
 
-// --- 3. GAME CONSTANTS, CHARACTER CLASSES, MAPS & GRAPHICS PRESETS ---
+// --- 3. GAME CONSTANTS, CHARACTER CLASSES, ZOMBIE INTEL & MAPS ---
 const CITY_SIZE = 160;
 const PLAYER_HEIGHT = 1.75;
 const PLAYER_RADIUS = 0.55;
@@ -595,8 +563,10 @@ const JUMP_VELOCITY = 9.5;
 const CHARACTER_CLASSES = {
     ranger: {
         label: 'RANGER',
+        roleTag: 'ALL-ROUNDER',
         perkTitle: 'RANGER LOADOUT',
-        perkDesc: '100 HP • 30 Mag • Balanced Speed & Firepower',
+        perkDesc: 'Versatile frontline operative equipped with standard M4A1 tactical issue. Reliable mobility, steady fire rate, and balanced armor for sustained perimeter defense.',
+        badges: ['100 HP', '30 MAG / 180 RES', 'BALANCED SPEED'],
         maxHealth: 100,
         magSize: 30,
         reserve: 180,
@@ -608,8 +578,10 @@ const CHARACTER_CLASSES = {
     },
     medic: {
         label: 'MEDIC',
+        roleTag: 'FIELD SUPPORT',
         perkTitle: 'COMBAT MEDIC LOADOUT',
-        perkDesc: '150 HP • Passive Health Regen • +50% Medkit Heal',
+        perkDesc: 'Armored trauma specialist built for endurance. Automatically regenerates 2.5 HP/sec in combat and extracts +50% extra healing from dropped medkits.',
+        badges: ['150 HP', '+2.5 HP/s REGEN', '+50% MEDKIT HEAL'],
         maxHealth: 150,
         magSize: 30,
         reserve: 150,
@@ -621,8 +593,10 @@ const CHARACTER_CLASSES = {
     },
     heavy: {
         label: 'HEAVY',
+        roleTag: 'SUPPRESSION TANK',
         perkTitle: 'HEAVY GUNNER LOADOUT',
-        perkDesc: '130 HP • 60-Rnd Drum Mag • 300 Reserve Ammo',
+        perkDesc: 'Reinforced juggernaut carrying a 60-round high-capacity drum magazine and 300 reserve rounds to shred thick hordes without frequent reloads.',
+        badges: ['130 HP', '60-RND DRUM', '300 RESERVE AMMO'],
         maxHealth: 130,
         magSize: 60,
         reserve: 300,
@@ -634,8 +608,10 @@ const CHARACTER_CLASSES = {
     },
     recon: {
         label: 'RECON',
+        roleTag: 'FLANKER / KITER',
         perkTitle: 'RECON SCOUT LOADOUT',
-        perkDesc: '95 HP • +22% Move Speed • Fast Stamina Recovery',
+        perkDesc: 'Lightweight pathfinder engineered for hit-and-run kiting. Moves +22% faster and recovers stamina rapidly to outrun Jogger swarms.',
+        badges: ['95 HP', '+22% MOVE SPEED', 'FAST STAMINA'],
         maxHealth: 95,
         magSize: 28,
         reserve: 168,
@@ -647,8 +623,10 @@ const CHARACTER_CLASSES = {
     },
     engineer: {
         label: 'ENGINEER',
+        roleTag: 'RAPID ASSAULT',
         perkTitle: 'TACTICAL ENGINEER LOADOUT',
-        perkDesc: '110 HP • Rapid Fire Rate • Fast Reloads',
+        perkDesc: 'Weapons technician with a tuned high-RPM bolt carrier, ultra-fast 0.85s reloads, and +60 bonus ammo scavenged per supply crate.',
+        badges: ['110 HP', 'RAPID FIRE + 0.85s RELOAD', '+60 AMMO PICKUPS'],
         maxHealth: 110,
         magSize: 36,
         reserve: 216,
@@ -660,6 +638,75 @@ const CHARACTER_CLASSES = {
     }
 };
 
+const ZOMBIE_INTEL = [
+    {
+        id: 'SHAMBLER',
+        name: 'SHAMBLER',
+        tag: 'INFECTED',
+        tagClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+        borderClass: 'border-slate-700/90',
+        desc: 'Standard infected civilian. Relentless in numbers; aim for the head for 110 instant lethal damage.',
+        stats: '1x HP • 1x SPD • ALL MAPS',
+        maps: ['city', 'mall', 'forest', 'cemetery']
+    },
+    {
+        id: 'JOGGER',
+        name: 'JOGGER',
+        tag: '2X SPEED',
+        tagClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        borderClass: 'border-amber-700/60',
+        desc: 'Thin, brown-skinned sprinter that charges at 2x speed to close distance rapidly.',
+        stats: '0.75x HP • 2x SPD • FOREST & CEMETERY',
+        maps: ['forest', 'cemetery']
+    },
+    {
+        id: 'GUNNER',
+        name: 'GUNNER',
+        tag: '2X HEALTH',
+        tagClass: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+        borderClass: 'border-sky-700/60',
+        desc: 'Tall, heavily built armored brute with 2x health, heavy melee strikes, and strong knockback resistance.',
+        stats: '2x HP • HEAVY ARMOR • CITY, MALL & CEMETERY',
+        maps: ['city', 'mall', 'cemetery']
+    },
+    {
+        id: 'AGGRESSION',
+        name: 'AGGRESSION',
+        tag: 'VOLATILE',
+        tagClass: 'bg-orange-500/15 text-orange-300 border-orange-500/40',
+        borderClass: 'border-orange-700/60',
+        desc: 'Unstable crimson host with a glowing chest core. Detonates on contact or death—inflicting 3s burn damage & 2s blurred vision.',
+        stats: 'EXPLODES • 3s DOT + 2s BLUR • FOREST & CEMETERY',
+        maps: ['forest', 'cemetery']
+    }
+];
+
+function renderZombieIntel(activeMapKey) {
+    const grid = document.getElementById('zombie-intel-grid');
+    if (!grid) return;
+
+    grid.innerHTML = ZOMBIE_INTEL.map(z => {
+        const isActiveInMap = z.maps.includes(activeMapKey);
+        const statusBadge = isActiveInMap
+            ? `<span class="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/50 text-red-300 font-hud text-[8px] font-bold">ACTIVE IN SECTOR</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-500 font-hud text-[8px] font-bold">NOT IN SECTOR</span>`;
+
+        return `
+            <div class="p-2.5 rounded-xl bg-slate-950/90 border ${isActiveInMap ? z.borderClass : 'border-slate-800/70 opacity-50'} transition">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-hud text-[11px] font-bold text-white">${z.name}</span>
+                        <span class="px-1.5 py-0.5 rounded border font-hud text-[8px] font-bold ${z.tagClass}">${z.tag}</span>
+                    </div>
+                    ${statusBadge}
+                </div>
+                <p class="text-[10px] text-slate-400 leading-snug mb-1.5">${z.desc}</p>
+                <div class="font-hud text-[8px] tracking-wider text-slate-300">${z.stats}</div>
+            </div>
+        `;
+    }).join('');
+}
+
 const MAP_PRESETS = {
     city: {
         chip: 'DEAD CITY',
@@ -670,26 +717,6 @@ const MAP_PRESETS = {
         fogDensity: 0.0145,
         bodyClass: '',
         previewClass: ''
-    },
-    industrial: {
-        chip: 'IRON YARD',
-        title: 'INDUSTRIAL ZONE',
-        desc: 'War-drum foundry haze, rust & ember glow.',
-        bg: 0x17110c,
-        fog: 0x1f160e,
-        fogDensity: 0.0165,
-        bodyClass: 'map-industrial',
-        previewClass: 'preview-industrial'
-    },
-    frost: {
-        chip: 'FROSTFALL',
-        title: 'FROZEN OUTPOST',
-        desc: 'Howling arctic blizzard & sub-zero visibility.',
-        bg: 0x0b1c2c,
-        fog: 0x10273d,
-        fogDensity: 0.0175,
-        bodyClass: 'map-frost',
-        previewClass: 'preview-frost'
     },
     forest: {
         chip: 'DARKWOOD',
@@ -765,7 +792,6 @@ let clock = new THREE.Clock();
 const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 let currentGfxQuality = isTouchDevice ? 'low' : 'medium';
 let lookSensitivityScale = 1.0;
-
 let brightnessScale = 1.0;
 
 function applyBrightness(scale = 1.0) {
@@ -780,11 +806,7 @@ function applyBrightness(scale = 1.0) {
         moonLight.intensity = 0.95 * brightnessScale;
     }
 }
-document.getElementById('setting-brightness').addEventListener('input', (e) => {
-    const val = parseInt(e.target.value, 10) || 100;
-    applyBrightness(val / 100);
-    document.getElementById('setting-brightness-val').textContent = `${val}%`;
-});
+
 let gameState = 'START';
 const player = {
     name: 'RANGER-' + Math.floor(100 + Math.random() * 899),
@@ -806,7 +828,11 @@ const player = {
     fireCooldown: 0,
     recoilOffset: 0,
     bobTimer: 0,
-    flashlightOn: true
+    flashlightOn: true,
+    dotTimer: 0,
+    dotDamagePerSec: 0,
+    dotTickAccum: 0,
+    blurTimer: 0
 };
 
 const stats = {
@@ -851,6 +877,7 @@ const hud = document.getElementById('hud');
 const crosshair = document.getElementById('crosshair');
 const damageVignette = document.getElementById('damage-vignette');
 const sprintVignette = document.getElementById('sprint-vignette');
+const blurOverlay = document.getElementById('blur-overlay');
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
@@ -1266,12 +1293,12 @@ function initThree() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.type = THREE.BasicShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.15 * brightnessScale;
 
-    hemiLight = new THREE.HemisphereLight(0x6488ea, 0x18181b, 0.78);
+    hemiLight = new THREE.HemisphereLight(0x6488ea, 0x18181b, 0.78 * brightnessScale);
     scene.add(hemiLight);
 
-    moonLight = new THREE.DirectionalLight(0x93c5fd, 0.95);
+    moonLight = new THREE.DirectionalLight(0x93c5fd, 0.95 * brightnessScale);
     moonLight.position.set(50, 95, 40);
     moonLight.shadow.mapSize.width = 1024;
     moonLight.shadow.mapSize.height = 1024;
@@ -1389,15 +1416,15 @@ function buildMapEnvironment(mapKey = 'city') {
     } else if (mapKey === 'mall') {
         buildMallEnvironment();
     } else {
-        buildCityEnvironment(mapKey);
+        buildCityEnvironment();
     }
 
     const cfg = GRAPHICS_PRESETS[currentGfxQuality] || GRAPHICS_PRESETS.medium;
     extraPointLights.forEach(l => { l.visible = cfg.extraLights; });
 }
 
-// --- MAPS 1-3: CITY / INDUSTRIAL / FROZEN OUTPOST ---
-function buildCityEnvironment(mapKey = 'city') {
+// --- MAP 1: NEON DISTRICT ---
+function buildCityEnvironment() {
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
         TextureFactory.createAsphaltMaterial()
@@ -1409,14 +1436,10 @@ function buildCityEnvironment(mapKey = 'city') {
     buildPerimeterWalls(0x1e293b, 15);
 
     const blockCenters = [-60, -30, 0, 30, 60];
-    const palette = mapKey === 'frost'
-        ? ['#1e293b', '#334155', '#1e3a5f', '#27364b']
-        : mapKey === 'industrial'
-            ? ['#292524', '#3f2e26', '#27272a', '#3b241c']
-            : ['#1e293b', '#27272a', '#1f2430', '#2d2424', '#172033'];
+    const palette = ['#1e293b', '#27272a', '#1f2430', '#2d2424', '#172033'];
 
     const buildingMats = palette.map(hex => TextureFactory.createBuildingMaterial(hex, 0.36));
-    const sidewalkMat = new THREE.MeshLambertMaterial({ color: mapKey === 'frost' ? 0x64748b : 0x334155 });
+    const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
     const trimMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
 
     const neonSigns = [
@@ -1514,7 +1537,7 @@ function buildCityEnvironment(mapKey = 'city') {
     createBurningBarrel(21, 20);
 }
 
-// --- MAP 4: DARKWOOD FOREST ---
+// --- MAP 2: DARKWOOD FOREST ---
 function buildForestEnvironment() {
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
@@ -1608,7 +1631,7 @@ function buildForestEnvironment() {
     }
 }
 
-// --- MAP 5: HOLLOW CEMETERY ---
+// --- MAP 3: HOLLOW CEMETERY ---
 function buildCemeteryEnvironment() {
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
@@ -1692,7 +1715,7 @@ function buildCemeteryEnvironment() {
     }
 }
 
-// --- MAP 6: ABANDONED MALL ---
+// --- MAP 4: ABANDONED MALL ---
 function buildMallEnvironment() {
     const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SIZE * 2, CITY_SIZE * 2),
@@ -2011,39 +2034,91 @@ function buildFirstPersonTacticalRifle() {
     camera.add(gunGroup);
 }
 
-// --- 7. SMOOTH CAPSULE ZOMBIES (LOW-LAG SHARED GEOMETRY) ---
+// --- 7. ZOMBIE ARCHETYPES: SHAMBLER, JOGGER, GUNNER & AGGRESSION ---
 const clothMatCache = [
     new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#334155') }),
     new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#3f2e3e') }),
     new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#292524') })
 ];
+const joggerOutfitMat = new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#5c3a21') });
+const gunnerArmorMat = new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#1e293b') });
+const aggressionSuitMat = new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#7c2d12') });
+
 const zombiePantsMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
 const zombieSkinMats = {
     SHAMBLER: new THREE.MeshLambertMaterial({ color: 0x587a52 }),
-    RUNNER: new THREE.MeshLambertMaterial({ color: 0x7f1d1d }),
-    BRUTE: new THREE.MeshLambertMaterial({ color: 0x475569 })
+    JOGGER: new THREE.MeshLambertMaterial({ color: 0x854d27 }),
+    GUNNER: new THREE.MeshLambertMaterial({ color: 0x4b5563 }),
+    AGGRESSION: new THREE.MeshLambertMaterial({ color: 0xb91c1c })
 };
-const bruteArmorMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+const bruteVestMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+const explosiveCoreMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
 const eyeRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 const eyeYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+const eyeOrangeMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
 
 function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId = null) {
     const roll = Math.random();
+    const activeMap = currentBuiltMap || document.getElementById('map-select')?.value || 'city';
     let archetype = forcedArchetype || 'SHAMBLER';
+
     if (!forcedArchetype) {
-        if (waveMultiplier >= 2 && roll < 0.28) archetype = 'RUNNER';
-        else if (waveMultiplier >= 3 && roll > 0.8) archetype = 'BRUTE';
+        if (activeMap === 'city' || activeMap === 'mall') {
+            // Neon District & Abandoned Mall: Normal + Gunner only
+            if (roll < 0.30) {
+                archetype = 'GUNNER';
+            } else {
+                archetype = 'SHAMBLER';
+            }
+        } else if (activeMap === 'forest') {
+            // Darkwood Forest: Mostly Jogger & Aggression + Normal (No Gunner)
+            if (roll < 0.42) {
+                archetype = 'JOGGER';
+            } else if (roll < 0.78) {
+                archetype = 'AGGRESSION';
+            } else {
+                archetype = 'SHAMBLER';
+            }
+        } else if (activeMap === 'cemetery') {
+            // Hollow Cemetery: All zombie types available
+            if (roll < 0.25) {
+                archetype = 'JOGGER';
+            } else if (roll < 0.48) {
+                archetype = 'AGGRESSION';
+            } else if (roll < 0.72) {
+                archetype = 'GUNNER';
+            } else {
+                archetype = 'SHAMBLER';
+            }
+        }
     }
 
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    const scale = archetype === 'BRUTE' ? 1.24 : archetype === 'RUNNER' ? 0.94 : 1.0;
-    group.scale.set(scale, scale, scale);
+    // Distinct silhouette scaling
+    if (archetype === 'JOGGER') {
+        group.scale.set(0.74, 1.04, 0.74);
+    } else if (archetype === 'GUNNER') {
+        group.scale.set(1.48, 1.32, 1.48);
+    } else if (archetype === 'AGGRESSION') {
+        group.scale.set(1.12, 1.02, 1.12);
+    } else {
+        group.scale.set(1.0, 1.0, 1.0);
+    }
 
-    const skinMat = zombieSkinMats[archetype];
-    const shirtMat = clothMatCache[Math.floor(Math.random() * clothMatCache.length)].clone();
-    const eyeMat = archetype === 'RUNNER' ? eyeYellowMat : eyeRedMat;
+    const skinMat = zombieSkinMats[archetype] || zombieSkinMats.SHAMBLER;
+    const shirtMat = (
+        archetype === 'JOGGER' ? joggerOutfitMat :
+        archetype === 'GUNNER' ? gunnerArmorMat :
+        archetype === 'AGGRESSION' ? aggressionSuitMat :
+        clothMatCache[Math.floor(Math.random() * clothMatCache.length)]
+    ).clone();
+
+    const eyeMat =
+        archetype === 'JOGGER' ? eyeYellowMat :
+        archetype === 'AGGRESSION' ? eyeOrangeMat :
+        eyeRedMat;
 
     const leftLeg = new THREE.Mesh(SHARED_GEO.zombieLeg, zombiePantsMat);
     leftLeg.position.set(-0.18, 0.425, 0);
@@ -2057,10 +2132,30 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
     torso.position.set(0, 1.31, 0);
     group.add(torso);
 
-    if (archetype === 'BRUTE') {
-        const vest = new THREE.Mesh(SHARED_GEO.bruteVest, bruteArmorMat);
+    // Gunner Heavy Tactical Vest & Shoulder Rig
+    if (archetype === 'GUNNER') {
+        const vest = new THREE.Mesh(SHARED_GEO.bruteVest, bruteVestMat);
         vest.position.set(0, 1.35, 0);
         group.add(vest);
+
+        const gunBarrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.06, 0.65, 8),
+            bruteVestMat
+        );
+        gunBarrel.rotation.x = Math.PI / 2;
+        gunBarrel.position.set(0.45, 1.38, 0.45);
+        group.add(gunBarrel);
+    }
+
+    // Aggression Zombie Glowing Explosive Chest Core
+    let volatileCore = null;
+    if (archetype === 'AGGRESSION') {
+        volatileCore = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 10, 10),
+            explosiveCoreMat.clone()
+        );
+        volatileCore.position.set(0, 1.34, 0.24);
+        group.add(volatileCore);
     }
 
     const head = new THREE.Mesh(SHARED_GEO.zombieHead, skinMat.clone());
@@ -2087,18 +2182,29 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
 
     scene.add(group);
 
-    let maxHp = Math.round(95 + (waveMultiplier - 1) * 20);
-    let speed = Math.min(6.2, 3.0 + (waveMultiplier - 1) * 0.3 + Math.random() * 0.5);
+    // Base Shambler stats
+    const baseHp = Math.round(95 + (waveMultiplier - 1) * 20);
+    const baseSpeed = Math.min(4.8, 3.0 + (waveMultiplier - 1) * 0.25 + Math.random() * 0.35);
+
+    let maxHp = baseHp;
+    let speed = baseSpeed;
     let damage = 15;
 
-    if (archetype === 'RUNNER') {
-        maxHp = Math.round(65 + (waveMultiplier - 1) * 12);
-        speed = Math.min(8.6, 5.6 + (waveMultiplier - 1) * 0.35);
-        damage = 12;
-    } else if (archetype === 'BRUTE') {
-        maxHp = Math.round(240 + (waveMultiplier - 1) * 45);
-        speed = Math.min(4.2, 2.2 + (waveMultiplier - 1) * 0.2);
+    if (archetype === 'JOGGER') {
+        // 2x Speed, thin brown runner
+        maxHp = Math.round(baseHp * 0.75);
+        speed = baseSpeed * 2.0;
+        damage = 13;
+    } else if (archetype === 'GUNNER') {
+        // 2x Health, fat and tall tank
+        maxHp = baseHp * 2;
+        speed = Math.max(2.1, baseSpeed * 0.72);
         damage = 28;
+    } else if (archetype === 'AGGRESSION') {
+        // Explodes on proximity or death, triggers 3s DoT + 2s blur
+        maxHp = Math.round(baseHp * 0.9);
+        speed = baseSpeed * 1.25;
+        damage = 18;
     }
 
     const zombieObj = {
@@ -2107,6 +2213,7 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
         mesh: group,
         headMesh: head,
         torsoMesh: torso,
+        volatileCore,
         leftLeg, rightLeg, leftArm, rightArm,
         hp: maxHp, maxHp, speed, damage,
         walkPhase: Math.random() * Math.PI * 2,
@@ -2296,7 +2403,7 @@ function shootWeapon() {
             zObj.hp -= dmg;
             zObj.hitFlashTimer = 0.12;
 
-            const pushScale = zObj.archetype === 'BRUTE' ? 2.2 : isHead ? 7.8 : 4.5;
+            const pushScale = zObj.archetype === 'GUNNER' ? 1.8 : isHead ? 7.8 : 4.5;
             const pushDir = raycaster.ray.direction.clone().setY(0).normalize();
             zObj.knockbackVel.addScaledVector(pushDir, pushScale);
 
@@ -2355,11 +2462,34 @@ function toggleFlashlight() {
         : 'font-hud text-sm font-bold text-slate-500 mt-1';
 }
 
+function triggerAggressionExplosion(zObj) {
+    const boomPos = zObj.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+    spawnImpactParticles(boomPos, 0xf97316, 22);
+    spawnImpactParticles(boomPos, 0xef4444, 14);
+    sound.playExplosion();
+
+    const dist = zObj.mesh.position.distanceTo(player.position);
+    if (dist < 6.5) {
+        damagePlayer(zObj.damage);
+        player.dotTimer = 3.0;
+        player.dotDamagePerSec = 8;
+        player.dotTickAccum = 0;
+        player.blurTimer = 2.0;
+
+        if (blurOverlay) blurOverlay.classList.add('active');
+        showFloatingFeedback('TOXIC BLAST! 3s BURN + BLUR', 'text-orange-400');
+    }
+}
+
 function killZombie(zObj, wasHeadshot, awardKiller = true) {
     const idx = zombies.indexOf(zObj);
     if (idx === -1) return;
 
-    spawnImpactParticles(zObj.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x991b1b, 14);
+    if (zObj.archetype === 'AGGRESSION') {
+        triggerAggressionExplosion(zObj);
+    } else {
+        spawnImpactParticles(zObj.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x991b1b, 14);
+    }
 
     const dropRoll = Math.random();
     if (dropRoll < 0.3) {
@@ -2373,7 +2503,10 @@ function killZombie(zObj, wasHeadshot, awardKiller = true) {
 
     if (awardKiller) {
         stats.kills++;
-        const basePts = zObj.archetype === 'BRUTE' ? 250 : zObj.archetype === 'RUNNER' ? 150 : 100;
+        const basePts =
+            zObj.archetype === 'GUNNER' ? 250 :
+            zObj.archetype === 'AGGRESSION' ? 200 :
+            zObj.archetype === 'JOGGER' ? 150 : 100;
         stats.score += wasHeadshot ? basePts + 50 : basePts;
     }
     updateHUD();
@@ -2402,6 +2535,29 @@ function updateGame(dt) {
     if (cls.regenPerSec > 0 && player.health < player.maxHealth) {
         player.health = Math.min(player.maxHealth, player.health + cls.regenPerSec * dt);
         updateHUD();
+    }
+
+    // 2-Second Vision Blur Timer
+    if (player.blurTimer > 0) {
+        player.blurTimer -= dt;
+        if (player.blurTimer <= 0 && blurOverlay) {
+            blurOverlay.classList.remove('active');
+        }
+    }
+
+    // 3-Second Continuous Toxic/Burn Damage
+    if (player.dotTimer > 0) {
+        player.dotTimer -= dt;
+        player.dotTickAccum += dt;
+        damageVignette.style.opacity = '0.55';
+        if (player.dotTickAccum >= 0.5) {
+            const halfSecDmg = Math.ceil(player.dotDamagePerSec * player.dotTickAccum);
+            player.dotTickAccum = 0;
+            damagePlayer(halfSecDmg);
+        }
+        if (player.dotTimer <= 0) {
+            damageVignette.style.opacity = '0';
+        }
     }
 
     if (player.fireCooldown > 0) player.fireCooldown -= dt;
@@ -2529,7 +2685,7 @@ function updateGame(dt) {
         z.groanTimer -= dt;
         if (z.groanTimer <= 0) {
             if (z.mesh.position.distanceTo(player.position) < 28) {
-                const pitch = z.archetype === 'BRUTE' ? 0.72 : z.archetype === 'RUNNER' ? 1.3 : 1.0;
+                const pitch = z.archetype === 'GUNNER' ? 0.68 : z.archetype === 'JOGGER' ? 1.35 : 1.0;
                 sound.playZombieGroan(pitch);
             }
             z.groanTimer = 5 + Math.random() * 8;
@@ -2569,7 +2725,7 @@ function updateGame(dt) {
             const moveVec = toTarget.clone().multiplyScalar(z.speed * dt).addScaledVector(z.knockbackVel, dt);
             z.knockbackVel.multiplyScalar(Math.pow(0.05, dt));
 
-            const zRadius = z.archetype === 'BRUTE' ? 0.65 : 0.5;
+            const zRadius = z.archetype === 'GUNNER' ? 0.72 : 0.5;
             if (!checkCollisionXZ(z.mesh.position.x + moveVec.x, z.mesh.position.z, zRadius)) {
                 z.mesh.position.x += moveVec.x;
             } else {
@@ -2596,11 +2752,22 @@ function updateGame(dt) {
         z.rightArm.rotation.x = Math.PI / 2 + 0.1 - Math.cos(z.walkPhase) * 0.18;
         z.mesh.rotation.z = Math.sin(z.walkPhase * 0.5) * 0.05;
 
+        if (z.volatileCore) {
+            const pulse = 0.85 + Math.sin(clock.elapsedTime * 16 + z.id) * 0.3;
+            z.volatileCore.scale.set(pulse, pulse, pulse);
+        }
+
         if (z.attackCooldown > 0) z.attackCooldown -= dt;
-        const attackRange = z.archetype === 'BRUTE' ? 1.85 : 1.55;
-        if (distToLocalPlayer < attackRange && player.position.y < 2.7 && z.attackCooldown <= 0) {
-            z.attackCooldown = 1.05;
-            damagePlayer(z.damage);
+        const attackRange = z.archetype === 'GUNNER' ? 1.95 : z.archetype === 'AGGRESSION' ? 2.4 : 1.55;
+
+        if (distToLocalPlayer < attackRange && player.position.y < 2.7) {
+            if (z.archetype === 'AGGRESSION') {
+                killZombie(z, false, false);
+                continue;
+            } else if (z.attackCooldown <= 0) {
+                z.attackCooldown = 1.05;
+                damagePlayer(z.damage);
+            }
         }
     }
 
@@ -2683,15 +2850,8 @@ function updateEnvironmentAnimations(elapsed, dt) {
     }
 
     if (ambientDustPoints) {
-        const mapKey = document.getElementById('map-select')?.value || 'city';
-        if (mapKey === 'frost') {
-            ambientDustPoints.position.y -= dt * 2.4;
-            if (ambientDustPoints.position.y < -8) ambientDustPoints.position.y = 6;
-            ambientDustPoints.rotation.y = elapsed * 0.04;
-        } else {
-            ambientDustPoints.position.y = 0;
-            ambientDustPoints.rotation.y = elapsed * 0.015;
-        }
+        ambientDustPoints.position.y = 0;
+        ambientDustPoints.rotation.y = elapsed * 0.015;
     }
 }
 
@@ -2759,7 +2919,17 @@ function applyDeploymentPreview() {
     previewBox.className = `map-preview ${mapCfg.previewClass}`;
 
     document.getElementById('class-perk-title').textContent = clsCfg.perkTitle;
+    document.getElementById('class-role-tag').textContent = clsCfg.roleTag;
     document.getElementById('class-perk-desc').textContent = clsCfg.perkDesc;
+
+    const badgesContainer = document.getElementById('class-stats-badges');
+    if (badgesContainer && clsCfg.badges) {
+        badgesContainer.innerHTML = clsCfg.badges.map(b =>
+            `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">${b}</span>`
+        ).join('');
+    }
+
+    renderZombieIntel(mapKey);
 
     const threatEl = document.getElementById('threat-label');
     threatEl.textContent = lvlCfg.label;
@@ -2777,15 +2947,13 @@ function applyDeploymentPreview() {
     }
     if (ambientDustPoints) {
         const dustColors = {
-            frost: 0xe0f2fe,
-            industrial: 0xfdba74,
             forest: 0x86efac,
             cemetery: 0xd8b4fe,
             mall: 0xfda4af,
             city: 0x94a3b8
         };
         ambientDustPoints.material.color.setHex(dustColors[mapKey] || 0x94a3b8);
-        ambientDustPoints.material.size = mapKey === 'frost' ? 0.24 : 0.16;
+        ambientDustPoints.material.size = 0.16;
     }
 }
 
@@ -2825,6 +2993,11 @@ function resetGame() {
     player.fireCooldown = 0;
     player.recoilOffset = 0;
     player.flashlightOn = true;
+    player.dotTimer = 0;
+    player.dotDamagePerSec = 0;
+    player.dotTickAccum = 0;
+    player.blurTimer = 0;
+    if (blurOverlay) blurOverlay.classList.remove('active');
     flashlight.visible = true;
 
     const lvlKey = document.getElementById('level-select')?.value || '1';
@@ -2906,6 +3079,7 @@ function returnToMainMenu() {
     gameState = 'START';
     sound.stopMapBGM();
     clearControlInputs();
+    if (blurOverlay) blurOverlay.classList.remove('active');
     if (document.pointerLockElement === canvas) {
         document.exitPointerLock();
     }
@@ -2921,6 +3095,7 @@ function triggerGameOver() {
     gameState = 'GAMEOVER';
     sound.stopMapBGM();
     clearControlInputs();
+    if (blurOverlay) blurOverlay.classList.remove('active');
     if (document.pointerLockElement === canvas) {
         document.exitPointerLock();
     }
@@ -3203,6 +3378,12 @@ document.getElementById('setting-bgm').addEventListener('input', (e) => {
     const val = parseInt(e.target.value, 10);
     sound.setBGMVolume(val / 100);
     document.getElementById('setting-bgm-val').textContent = val === 0 ? 'OFF' : `${val}%`;
+});
+
+document.getElementById('setting-brightness').addEventListener('input', (e) => {
+    const val = parseInt(e.target.value, 10) || 100;
+    applyBrightness(val / 100);
+    document.getElementById('setting-brightness-val').textContent = `${val}%`;
 });
 
 document.getElementById('map-select').addEventListener('change', applyDeploymentPreview);
