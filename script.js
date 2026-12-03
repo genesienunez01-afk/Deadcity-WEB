@@ -5,6 +5,7 @@ import * as THREE from 'three';
  * DEAD CITY 3D - Complete Tactical Zombie Survival FPS
  * Maps: Neon District, Darkwood Forest, Hollow Cemetery, Abandoned Mall
  * Zombies: Shambler, Jogger (2x Speed), Gunner (2x HP), Aggression (Explosive DoT + Blur)
+ * Features: Touch-Contact Melee Fix + Mobile HUD Layout Customizer
  * ============================================================================
  */
 
@@ -845,6 +846,7 @@ const stats = {
 
 const keys = { w: false, a: false, s: false, d: false, space: false, shift: false };
 let isMouseDown = false;
+let isEditingHudLayout = false;
 
 // World collections
 const colliders = [];
@@ -2064,14 +2066,12 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
 
     if (!forcedArchetype) {
         if (activeMap === 'city' || activeMap === 'mall') {
-            // Neon District & Abandoned Mall: Normal + Gunner only
             if (roll < 0.30) {
                 archetype = 'GUNNER';
             } else {
                 archetype = 'SHAMBLER';
             }
         } else if (activeMap === 'forest') {
-            // Darkwood Forest: Mostly Jogger & Aggression + Normal (No Gunner)
             if (roll < 0.42) {
                 archetype = 'JOGGER';
             } else if (roll < 0.78) {
@@ -2080,7 +2080,6 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
                 archetype = 'SHAMBLER';
             }
         } else if (activeMap === 'cemetery') {
-            // Hollow Cemetery: All zombie types available
             if (roll < 0.25) {
                 archetype = 'JOGGER';
             } else if (roll < 0.48) {
@@ -2096,7 +2095,6 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    // Distinct silhouette scaling
     if (archetype === 'JOGGER') {
         group.scale.set(0.74, 1.04, 0.74);
     } else if (archetype === 'GUNNER') {
@@ -2132,7 +2130,6 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
     torso.position.set(0, 1.31, 0);
     group.add(torso);
 
-    // Gunner Heavy Tactical Vest & Shoulder Rig
     if (archetype === 'GUNNER') {
         const vest = new THREE.Mesh(SHARED_GEO.bruteVest, bruteVestMat);
         vest.position.set(0, 1.35, 0);
@@ -2147,7 +2144,6 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
         group.add(gunBarrel);
     }
 
-    // Aggression Zombie Glowing Explosive Chest Core
     let volatileCore = null;
     if (archetype === 'AGGRESSION') {
         volatileCore = new THREE.Mesh(
@@ -2182,7 +2178,6 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
 
     scene.add(group);
 
-    // Base Shambler stats
     const baseHp = Math.round(95 + (waveMultiplier - 1) * 20);
     const baseSpeed = Math.min(4.8, 3.0 + (waveMultiplier - 1) * 0.25 + Math.random() * 0.35);
 
@@ -2191,17 +2186,14 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
     let damage = 15;
 
     if (archetype === 'JOGGER') {
-        // 2x Speed, thin brown runner
         maxHp = Math.round(baseHp * 0.75);
         speed = baseSpeed * 2.0;
         damage = 13;
     } else if (archetype === 'GUNNER') {
-        // 2x Health, fat and tall tank
         maxHp = baseHp * 2;
         speed = Math.max(2.1, baseSpeed * 0.72);
         damage = 28;
     } else if (archetype === 'AGGRESSION') {
-        // Explodes on proximity or death, triggers 3s DoT + 2s blur
         maxHp = Math.round(baseHp * 0.9);
         speed = baseSpeed * 1.25;
         damage = 18;
@@ -2695,7 +2687,7 @@ function updateGame(dt) {
             z.groanTimer = 5 + Math.random() * 8;
         }
 
-        // Measure horizontal (XZ) distance so player eye-height (1.75m) doesn't inflate the contact gap
+        // Horizontal (XZ) distance so player eye-height (1.75m) doesn't inflate touch distance
         const horizDistToPlayer = Math.hypot(
             player.position.x - z.mesh.position.x,
             player.position.z - z.mesh.position.z
@@ -2774,7 +2766,6 @@ function updateGame(dt) {
 
         if (horizDistToPlayer <= attackRange && player.position.y < 2.7) {
             if (z.archetype === 'AGGRESSION') {
-                // Suicide detonation on contact
                 killZombie(z, false, false);
                 continue;
             } else if (z.attackCooldown <= 0) {
@@ -3194,7 +3185,7 @@ function handleJoystickMove(clientX, clientY) {
 }
 
 touchJoystick.addEventListener('touchstart', (e) => {
-    if (gameState !== 'PLAYING') return;
+    if (gameState !== 'PLAYING' || isEditingHudLayout) return;
     e.preventDefault();
     e.stopPropagation();
     if (moveTouchId === null && e.changedTouches.length > 0) {
@@ -3205,7 +3196,7 @@ touchJoystick.addEventListener('touchstart', (e) => {
 }, { passive: false });
 
 touchJoystick.addEventListener('touchmove', (e) => {
-    if (moveTouchId === null) return;
+    if (moveTouchId === null || isEditingHudLayout) return;
     e.preventDefault();
     e.stopPropagation();
     for (let i = 0; i < e.changedTouches.length; i++) {
@@ -3228,7 +3219,7 @@ touchJoystick.addEventListener('touchend', (e) => {
 touchJoystick.addEventListener('touchcancel', resetJoystick);
 
 touchLookArea.addEventListener('touchstart', (e) => {
-    if (gameState !== 'PLAYING') return;
+    if (gameState !== 'PLAYING' || isEditingHudLayout) return;
     e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
@@ -3242,7 +3233,7 @@ touchLookArea.addEventListener('touchstart', (e) => {
 }, { passive: false });
 
 touchLookArea.addEventListener('touchmove', (e) => {
-    if (gameState !== 'PLAYING' || lookTouchId === null) return;
+    if (gameState !== 'PLAYING' || lookTouchId === null || isEditingHudLayout) return;
     e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
@@ -3290,7 +3281,7 @@ document.querySelectorAll('[data-touch-action]').forEach((button) => {
     let btnLastY = 0;
 
     button.addEventListener('touchstart', (e) => {
-        if (gameState !== 'PLAYING') return;
+        if (gameState !== 'PLAYING' || isEditingHudLayout) return;
         e.preventDefault();
         e.stopPropagation();
         const t = e.changedTouches[0];
@@ -3313,7 +3304,7 @@ document.querySelectorAll('[data-touch-action]').forEach((button) => {
     }, { passive: false });
 
     button.addEventListener('touchmove', (e) => {
-        if (gameState !== 'PLAYING' || action !== 'fire' || btnTouchId === null) return;
+        if (gameState !== 'PLAYING' || action !== 'fire' || btnTouchId === null || isEditingHudLayout) return;
         e.preventDefault();
         e.stopPropagation();
         for (let i = 0; i < e.changedTouches.length; i++) {
@@ -3349,8 +3340,224 @@ document.querySelectorAll('[data-touch-action]').forEach((button) => {
     button.addEventListener('touchcancel', endBtn);
 });
 
+// --- 12. MOBILE HUD LAYOUT CUSTOMIZER (DRAG, SCALE & LOCALSTORAGE SAVE) ---
+const HUD_LAYOUT_STORAGE_KEY = 'deadcity_mobile_hud_layout_v1';
+const hudEditorBar = document.getElementById('hud-editor-bar');
+const hudScaleSlider = document.getElementById('hud-scale-slider');
+const hudScaleVal = document.getElementById('hud-scale-val');
+const hudSelectedLabel = document.getElementById('hud-editor-selected');
+
+let selectedHudControlKey = 'joystick';
+let customHudLayout = {};
+
+function getEditableHudControls() {
+    return {
+        joystick: { el: touchJoystick, label: 'MOVE JOYSTICK' },
+        fire: { el: document.querySelector('[data-touch-action="fire"]'), label: 'FIRE BUTTON' },
+        jump: { el: document.querySelector('[data-touch-action="jump"]'), label: 'JUMP BUTTON' },
+        sprint: { el: document.querySelector('[data-touch-action="sprint"]'), label: 'SPRINT BUTTON' },
+        reload: { el: document.querySelector('[data-touch-action="reload"]'), label: 'RELOAD BUTTON' },
+        flashlight: { el: document.querySelector('[data-touch-action="flashlight"]'), label: 'LIGHT BUTTON' },
+        pause: { el: document.getElementById('touch-pause'), label: 'PAUSE BUTTON' }
+    };
+}
+
+function loadSavedHudLayout() {
+    try {
+        const raw = localStorage.getItem(HUD_LAYOUT_STORAGE_KEY);
+        customHudLayout = raw ? JSON.parse(raw) : {};
+    } catch {
+        customHudLayout = {};
+    }
+    applySavedHudLayout();
+}
+
+function applySavedHudLayout() {
+    const controls = getEditableHudControls();
+    Object.entries(controls).forEach(([key, item]) => {
+        if (!item.el) return;
+        const cfg = customHudLayout[key];
+        if (cfg) {
+            item.el.style.position = 'fixed';
+            item.el.style.left = `${cfg.x}px`;
+            item.el.style.top = `${cfg.y}px`;
+            item.el.style.right = 'auto';
+            item.el.style.bottom = 'auto';
+            item.el.style.transform = `scale(${cfg.scale || 1})`;
+            item.el.style.transformOrigin = 'top left';
+        } else {
+            item.el.style.position = '';
+            item.el.style.left = '';
+            item.el.style.top = '';
+            item.el.style.right = '';
+            item.el.style.bottom = '';
+            item.el.style.transform = '';
+            item.el.style.transformOrigin = '';
+        }
+    });
+}
+
+function selectHudControl(key) {
+    selectedHudControlKey = key;
+    const controls = getEditableHudControls();
+    Object.entries(controls).forEach(([k, item]) => {
+        if (!item.el) return;
+        item.el.classList.toggle('hud-selected-control', k === key);
+    });
+    const active = controls[key];
+    const scale = customHudLayout[key]?.scale || 1.0;
+    if (hudSelectedLabel && active) {
+        hudSelectedLabel.textContent = `EDITING: ${active.label}`;
+    }
+    if (hudScaleSlider) hudScaleSlider.value = scale;
+    if (hudScaleVal) hudScaleVal.textContent = `${Math.round(scale * 100)}%`;
+}
+
+function openHudLayoutEditor() {
+    isEditingHudLayout = true;
+    settingsModal.classList.add('hidden');
+    touchControls.classList.add('active', 'editing-layout');
+    hudEditorBar.classList.remove('hidden');
+    selectHudControl('joystick');
+}
+
+function closeHudLayoutEditor(saveToDisk = true) {
+    isEditingHudLayout = false;
+    touchControls.classList.remove('editing-layout');
+    hudEditorBar.classList.add('hidden');
+    Object.values(getEditableHudControls()).forEach(item => {
+        if (item.el) item.el.classList.remove('hud-selected-control');
+    });
+
+    if (saveToDisk) {
+        try {
+            localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(customHudLayout));
+        } catch (e) {
+            console.warn('Could not save HUD layout:', e);
+        }
+    }
+
+    if (gameState !== 'PLAYING' || !isTouchDevice) {
+        touchControls.classList.remove('active');
+    }
+}
+
+function initHudDragHandlers() {
+    const controls = getEditableHudControls();
+
+    Object.entries(controls).forEach(([key, item]) => {
+        const el = item.el;
+        if (!el) return;
+
+        let dragging = false;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        const startDrag = (clientX, clientY) => {
+            if (!isEditingHudLayout) return;
+            dragging = true;
+            selectHudControl(key);
+
+            const rect = el.getBoundingClientRect();
+            const currentScale = customHudLayout[key]?.scale || 1.0;
+            el.style.position = 'fixed';
+            el.style.left = `${rect.left}px`;
+            el.style.top = `${rect.top}px`;
+            el.style.right = 'auto';
+            el.style.bottom = 'auto';
+            el.style.transform = `scale(${currentScale})`;
+            el.style.transformOrigin = 'top left';
+
+            offsetX = clientX - rect.left;
+            offsetY = clientY - rect.top;
+        };
+
+        const moveDrag = (clientX, clientY) => {
+            if (!dragging || !isEditingHudLayout) return;
+            const rect = el.getBoundingClientRect();
+            const maxX = Math.max(0, window.innerWidth - rect.width);
+            const maxY = Math.max(0, window.innerHeight - rect.height);
+            const clampedX = Math.max(0, Math.min(maxX, clientX - offsetX));
+            const clampedY = Math.max(0, Math.min(maxY, clientY - offsetY));
+
+            el.style.left = `${clampedX}px`;
+            el.style.top = `${clampedY}px`;
+
+            customHudLayout[key] = {
+                x: Math.round(clampedX),
+                y: Math.round(clampedY),
+                scale: customHudLayout[key]?.scale || 1.0
+            };
+        };
+
+        const stopDrag = () => {
+            dragging = false;
+        };
+
+        el.addEventListener('touchstart', (e) => {
+            if (!isEditingHudLayout) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const t = e.changedTouches[0];
+            startDrag(t.clientX, t.clientY);
+        }, { passive: false });
+
+        el.addEventListener('touchmove', (e) => {
+            if (!dragging || !isEditingHudLayout) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const t = e.changedTouches[0];
+            moveDrag(t.clientX, t.clientY);
+        }, { passive: false });
+
+        el.addEventListener('touchend', stopDrag);
+        el.addEventListener('touchcancel', stopDrag);
+
+        el.addEventListener('mousedown', (e) => {
+            if (!isEditingHudLayout) return;
+            e.preventDefault();
+            e.stopPropagation();
+            startDrag(e.clientX, e.clientY);
+        });
+        window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', stopDrag);
+    });
+}
+
+document.getElementById('btn-edit-hud-layout')?.addEventListener('click', openHudLayoutEditor);
+
+hudScaleSlider?.addEventListener('input', (e) => {
+    const scale = parseFloat(e.target.value) || 1.0;
+    hudScaleVal.textContent = `${Math.round(scale * 100)}%`;
+
+    const controls = getEditableHudControls();
+    const item = controls[selectedHudControlKey];
+    if (!item || !item.el) return;
+
+    const rect = item.el.getBoundingClientRect();
+    const x = customHudLayout[selectedHudControlKey]?.x ?? Math.round(rect.left);
+    const y = customHudLayout[selectedHudControlKey]?.y ?? Math.round(rect.top);
+
+    customHudLayout[selectedHudControlKey] = { x, y, scale };
+    applySavedHudLayout();
+    selectHudControl(selectedHudControlKey);
+});
+
+document.getElementById('btn-hud-reset')?.addEventListener('click', () => {
+    customHudLayout = {};
+    localStorage.removeItem(HUD_LAYOUT_STORAGE_KEY);
+    applySavedHudLayout();
+    selectHudControl(selectedHudControlKey);
+});
+
+document.getElementById('btn-hud-save')?.addEventListener('click', () => {
+    closeHudLayoutEditor(true);
+});
+
 // --- UI & SETTINGS EVENT LISTENERS ---
-document.getElementById('touch-pause').addEventListener('click', pauseGame);
+document.getElementById('touch-pause').addEventListener('click', () => {
+    if (!isEditingHudLayout) pauseGame();
+});
 document.getElementById('btn-start').addEventListener('click', requestPlay);
 document.getElementById('btn-resume').addEventListener('click', requestPlay);
 document.getElementById('btn-play-again').addEventListener('click', requestPlay);
@@ -3447,6 +3654,8 @@ function animate() {
 window.addEventListener('load', () => {
     initThree();
     applyDeploymentPreview();
+    loadSavedHudLayout();
+    initHudDragHandlers();
     mp.init();
     animate();
 });

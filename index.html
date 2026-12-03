@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>DEAD CITY 3D — Tactical Zombie Survival FPS</title>
-    <link rel="shortcut icon" href="deadcitylogo.png" type="image/x-icon">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -177,6 +176,34 @@
                 <button class="touch-button touch-action-button" data-touch-action="jump">JUMP</button>
                 <button class="touch-button touch-fire-button" data-touch-action="fire">FIRE</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MOBILE HUD LAYOUT EDITOR BAR                                          -->
+    <!-- ===================================================================== -->
+    <div id="hud-editor-bar" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-md p-3.5 rounded-2xl bg-slate-900/95 border border-amber-500/70 shadow-2xl backdrop-blur-md">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div>
+                <div class="font-hud text-xs font-black text-amber-400 tracking-wider">HUD LAYOUT EDITOR</div>
+                <div id="hud-editor-selected" class="text-[10px] text-slate-300">Tap & drag any button • Select to scale</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button type="button" id="btn-hud-reset"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-hud text-[10px] font-bold cursor-pointer">
+                    RESET
+                </button>
+                <button type="button" id="btn-hud-save"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-hud text-[10px] font-bold cursor-pointer">
+                    SAVE
+                </button>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="font-hud text-[10px] text-slate-400 uppercase">Size</span>
+            <input id="hud-scale-slider" type="range" min="0.7" max="1.6" step="0.05" value="1.0"
+                class="w-full accent-amber-400 cursor-pointer" />
+            <span id="hud-scale-val" class="font-hud text-[10px] font-bold text-amber-300 min-w-[36px] text-right">100%</span>
         </div>
     </div>
 
@@ -366,7 +393,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- SETTINGS MODAL (GRAPHICS, SENSITIVITY, BGM AUDIO & BRIGHTNESS)        -->
+    <!-- SETTINGS MODAL (GRAPHICS, SENSITIVITY, BGM, BRIGHTNESS & HUD LAYOUT)  -->
     <!-- ===================================================================== -->
     <div id="settings-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
         <div class="w-full max-w-md p-6 sm:p-7 rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl">
@@ -417,6 +444,20 @@
                     </div>
                     <input id="setting-brightness" type="range" min="60" max="180" step="5" value="100"
                         class="w-full accent-amber-400 cursor-pointer" />
+                </div>
+
+                <!-- Mobile HUD Layout Customizer -->
+                <div class="pt-2 border-t border-slate-800">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-hud uppercase tracking-wider text-slate-300">Mobile Controls Layout</div>
+                            <p class="text-[10px] text-slate-400">Drag & resize joystick and combat buttons</p>
+                        </div>
+                        <button type="button" id="btn-edit-hud-layout"
+                            class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-hud text-[10px] font-bold uppercase tracking-wider cursor-pointer transition">
+                            EDIT LAYOUT
+                        </button>
+                    </div>
                 </div>
             </div>
 
