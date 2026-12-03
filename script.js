@@ -766,6 +766,25 @@ const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigato
 let currentGfxQuality = isTouchDevice ? 'low' : 'medium';
 let lookSensitivityScale = 1.0;
 
+let brightnessScale = 1.0;
+
+function applyBrightness(scale = 1.0) {
+    brightnessScale = scale;
+    if (renderer) {
+        renderer.toneMappingExposure = 1.15 * brightnessScale;
+    }
+    if (hemiLight) {
+        hemiLight.intensity = 0.78 * brightnessScale;
+    }
+    if (moonLight) {
+        moonLight.intensity = 0.95 * brightnessScale;
+    }
+}
+document.getElementById('setting-brightness').addEventListener('input', (e) => {
+    const val = parseInt(e.target.value, 10) || 100;
+    applyBrightness(val / 100);
+    document.getElementById('setting-brightness-val').textContent = `${val}%`;
+});
 let gameState = 'START';
 const player = {
     name: 'RANGER-' + Math.floor(100 + Math.random() * 899),
