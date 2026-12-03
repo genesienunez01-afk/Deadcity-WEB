@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>DEAD CITY 3D — Tactical Zombie Survival FPS</title>
+    <title>DEAD CITY 3D — Tactical Survival & PvP FPS</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
 
-    <!-- PeerJS for Web-ID Squad Multiplayer -->
+    <!-- PeerJS for Web-ID Squad & PvP Multiplayer -->
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
     <!-- Three.js ES Module Import Map -->
@@ -37,8 +37,20 @@
     <div id="sprint-vignette"></div>
     <div id="blur-overlay"></div>
 
-    <!-- Floating Damage / Pickup Feedback Container -->
+    <!-- Floating Damage / Pickup Feedback & PvP Killfeed -->
     <div id="feedback-container" class="fixed inset-0 pointer-events-none z-10"></div>
+    <div id="killfeed-container"></div>
+
+    <!-- Respawn Overlay (PvP) -->
+    <div id="respawn-overlay" class="hidden fixed inset-0 z-25 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm pointer-events-none">
+        <div class="p-6 rounded-2xl bg-slate-900/95 border border-red-500/60 text-center shadow-2xl">
+            <div class="font-hud text-xs text-red-400 tracking-widest uppercase">ELIMINATED</div>
+            <div id="respawn-killer-text" class="font-hud text-lg font-black text-white mt-1">TAKEN DOWN BY ENEMY</div>
+            <div class="text-xs text-slate-300 mt-2">
+                Redeploying in <span id="respawn-countdown" class="font-hud text-amber-400 font-bold">3</span>s...
+            </div>
+        </div>
+    </div>
 
     <!-- Center Crosshair -->
     <div id="crosshair" class="hidden">
@@ -49,7 +61,7 @@
         <div class="ch-line ch-dot"></div>
     </div>
 
-    <!-- Wave Incoming Banner -->
+    <!-- Wave / Match Incoming Banner -->
     <div id="wave-banner" class="fixed top-24 left-1/2 -translate-x-1/2 z-15 pointer-events-none opacity-0 transition-opacity duration-500">
         <div class="px-6 py-2.5 rounded-2xl bg-red-950/85 border border-red-500/70 shadow-2xl backdrop-blur-md">
             <span id="wave-banner-text" class="font-hud text-lg sm:text-2xl font-black tracking-widest text-red-300 uppercase">WAVE 1 INCOMING</span>
@@ -63,8 +75,8 @@
 
         <!-- Top HUD Row -->
         <div class="flex flex-wrap items-start justify-between gap-3">
-            <!-- Left Stats: Wave, Hostiles, Kills, Score -->
-            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <!-- Co-Op Left Stats -->
+            <div id="hud-coop-stats" class="flex flex-wrap items-center gap-2 sm:gap-3">
                 <div class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md">
                     <div class="text-[9px] font-hud uppercase tracking-wider text-slate-400">Wave</div>
                     <div id="hud-wave" class="font-hud text-lg sm:text-xl font-black text-amber-400">1</div>
@@ -83,14 +95,41 @@
                 </div>
             </div>
 
-            <!-- Right Status: Class, Squad, Flashlight -->
+            <!-- PvP Left Stats (TDM & FFA) -->
+            <div id="hud-pvp-stats" class="hidden flex flex-wrap items-center gap-2 sm:gap-3">
+                <div id="hud-tdm-scores" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/85 border border-slate-700/80 backdrop-blur-md">
+                    <div class="text-center">
+                        <div class="text-[8px] font-hud text-cyan-400">ALPHA</div>
+                        <div id="hud-alpha-score" class="font-hud text-lg font-black text-cyan-300">0</div>
+                    </div>
+                    <div class="font-hud text-xs text-slate-500 px-1">VS</div>
+                    <div class="text-center">
+                        <div class="text-[8px] font-hud text-rose-400">BRAVO</div>
+                        <div id="hud-bravo-score" class="font-hud text-lg font-black text-rose-300">0</div>
+                    </div>
+                </div>
+                <div class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md">
+                    <div class="text-[9px] font-hud uppercase tracking-wider text-slate-400">My Kills</div>
+                    <div id="hud-pvp-kills" class="font-hud text-lg sm:text-xl font-black text-emerald-400">0</div>
+                </div>
+                <div class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md">
+                    <div class="text-[9px] font-hud uppercase tracking-wider text-slate-400">Deaths</div>
+                    <div id="hud-pvp-deaths" class="font-hud text-lg sm:text-xl font-black text-red-400">0</div>
+                </div>
+                <div class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md">
+                    <div class="text-[9px] font-hud uppercase tracking-wider text-slate-400">Goal</div>
+                    <div class="font-hud text-lg sm:text-xl font-black text-amber-400">15</div>
+                </div>
+            </div>
+
+            <!-- Right Status: Class, Players/Team, Flashlight -->
             <div class="flex items-center gap-2 sm:gap-3 pr-12 sm:pr-0">
                 <div class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md text-right">
                     <div class="text-[9px] font-hud uppercase tracking-wider text-slate-400">Class</div>
                     <div id="hud-class-badge" class="font-hud text-xs sm:text-sm font-bold text-amber-300 mt-1">RANGER</div>
                 </div>
                 <div class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md text-right">
-                    <div class="text-[9px] font-hud uppercase tracking-wider text-slate-400">Squad</div>
+                    <div id="hud-squad-label" class="text-[9px] font-hud uppercase tracking-wider text-slate-400">Squad</div>
                     <div id="hud-squad-count" class="font-hud text-xs sm:text-sm font-bold text-emerald-300 mt-1">1</div>
                 </div>
                 <div class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md text-right">
@@ -109,7 +148,6 @@
 
         <!-- Bottom HUD Row: Health/Stamina & Weapon Ammo -->
         <div class="flex items-end justify-between gap-4">
-            <!-- Health & Stamina Bars -->
             <div class="w-52 sm:w-72 p-3.5 rounded-2xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md space-y-2.5">
                 <div>
                     <div class="flex justify-between text-[10px] font-hud uppercase tracking-wider mb-1">
@@ -131,7 +169,6 @@
                 </div>
             </div>
 
-            <!-- Weapon & Ammo Counter -->
             <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-700/80 backdrop-blur-md text-right min-w-[140px]">
                 <div class="text-[10px] font-hud uppercase tracking-widest text-slate-400">M4A1 TACTICAL</div>
                 <div class="flex items-baseline justify-end gap-1.5 mt-0.5">
@@ -150,22 +187,17 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MOBILE TOUCH CONTROLS (PORTRAIT + LANDSCAPE)                          -->
+    <!-- MOBILE TOUCH CONTROLS                                                 -->
     <!-- ===================================================================== -->
     <div id="touch-controls" class="touch-controls">
-        <!-- Fullscreen Touch Look Area -->
         <div id="touch-look-area" class="touch-look-area"></div>
-
-        <!-- Top-Right Pause Button -->
         <button id="touch-pause" class="touch-button touch-pause" aria-label="Pause Game">❚❚</button>
 
-        <!-- Bottom-Left Movement Joystick -->
         <div id="touch-joystick" class="touch-joystick">
             <div class="touch-joystick-ring"></div>
             <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
         </div>
 
-        <!-- Bottom-Right Combat Action Cluster -->
         <div class="touch-action-controls">
             <div class="touch-action-row">
                 <button class="touch-button touch-action-button" data-touch-action="flashlight">LIGHT</button>
@@ -189,32 +221,25 @@
                 <div id="hud-editor-selected" class="text-[10px] text-slate-300">Tap & drag any button • Select to scale</div>
             </div>
             <div class="flex items-center gap-1.5">
-                <button type="button" id="btn-hud-reset"
-                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-hud text-[10px] font-bold cursor-pointer">
-                    RESET
-                </button>
-                <button type="button" id="btn-hud-save"
-                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-hud text-[10px] font-bold cursor-pointer">
-                    SAVE
-                </button>
+                <button type="button" id="btn-hud-reset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-hud text-[10px] font-bold cursor-pointer">RESET</button>
+                <button type="button" id="btn-hud-save" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-hud text-[10px] font-bold cursor-pointer">SAVE</button>
             </div>
         </div>
         <div class="flex items-center gap-3">
             <span class="font-hud text-[10px] text-slate-400 uppercase">Size</span>
-            <input id="hud-scale-slider" type="range" min="0.7" max="1.6" step="0.05" value="1.0"
-                class="w-full accent-amber-400 cursor-pointer" />
+            <input id="hud-scale-slider" type="range" min="0.7" max="1.6" step="0.05" value="1.0" class="w-full accent-amber-400 cursor-pointer" />
             <span id="hud-scale-val" class="font-hud text-[10px] font-bold text-amber-300 min-w-[36px] text-right">100%</span>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MAIN MENU / START SCREEN                                              -->
+    <!-- MAIN MENU / MULTIPLAYER LOBBY                                         -->
     <!-- ===================================================================== -->
     <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
         <div class="menu-panel w-full max-w-2xl p-6 sm:p-8 rounded-3xl bg-slate-900/95 border border-slate-700/90">
             <div class="flex items-center justify-between mb-2">
                 <span class="px-2.5 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 font-hud text-[10px] font-bold tracking-widest">
-                    TACTICAL SURVIVAL FPS
+                    TACTICAL SURVIVAL & PVP FPS
                 </span>
                 <button id="btn-open-settings-start" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-hud text-[10px] font-bold tracking-wider uppercase transition cursor-pointer">
                     ⚙ SETTINGS
@@ -225,13 +250,26 @@
                 DEAD <span class="text-red-500">CITY</span> 3D
             </h1>
             <p class="text-slate-400 text-xs sm:text-sm mt-1 mb-5">
-                Hold the quarantine perimeter solo or link up with a squad via Web-ID.
+                Survive zombie waves solo/co-op or battle rivals in PvP Team Deathmatch & Free-For-All.
             </p>
 
-            <!-- Section 1: Survivor Loadout -->
+            <!-- Section 01: Combat Mode Selection -->
             <div class="menu-section">
                 <div class="menu-section-title">
-                    <div>01 // SURVIVOR LOADOUT</div>
+                    <div>01 // COMBAT OPERATION MODE</div>
+                    <span id="mode-badge" class="text-emerald-400">CO-OP SURVIVAL</span>
+                </div>
+                <div class="mode-pill-group">
+                    <button type="button" class="mode-btn active" data-gamemode="coop">ZOMBIE SURVIVAL</button>
+                    <button type="button" class="mode-btn" data-gamemode="tdm">PVP: TEAM VS TEAM</button>
+                    <button type="button" class="mode-btn" data-gamemode="ffa">PVP: FREE FOR ALL</button>
+                </div>
+            </div>
+
+            <!-- Section 02: Survivor Loadout -->
+            <div class="menu-section">
+                <div class="menu-section-title">
+                    <div>02 // SURVIVOR LOADOUT</div>
                     <span>OPERATIVE</span>
                 </div>
                 <div class="setup-grid">
@@ -257,20 +295,16 @@
                         <span id="class-role-tag" class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 font-hud text-[9px] font-bold text-sky-300 uppercase">ALL-ROUNDER</span>
                     </div>
                     <p id="class-perk-desc" class="text-[11px] text-slate-300 leading-relaxed">
-                        Versatile frontline operative equipped with standard M4A1 tactical issue. Reliable mobility, steady fire rate, and balanced armor for sustained perimeter defense.
+                        Versatile frontline operative equipped with standard M4A1 tactical issue.
                     </p>
-                    <div id="class-stats-badges" class="flex flex-wrap gap-1.5 pt-1 text-[10px] font-hud">
-                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">100 HP</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">30 MAG / 180 RES</span>
-                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">BALANCED SPEED</span>
-                    </div>
+                    <div id="class-stats-badges" class="flex flex-wrap gap-1.5 pt-1 text-[10px] font-hud"></div>
                 </div>
             </div>
 
-            <!-- Section 2: Deployment Zone & Threat Level -->
+            <!-- Section 03: Deployment Zone -->
             <div class="menu-section">
                 <div class="menu-section-title">
-                    <div>02 // DEPLOYMENT SECTOR</div>
+                    <div>03 // ARENA / SECTOR</div>
                     <span>ENVIRONMENT</span>
                 </div>
                 <div class="setup-grid">
@@ -283,7 +317,7 @@
                             <option value="mall">ABANDONED MALL (Ruined Atrium)</option>
                         </select>
                     </label>
-                    <label class="setup-field">
+                    <label id="level-select-wrapper" class="setup-field">
                         THREAT LEVEL
                         <select id="level-select">
                             <option value="1">LEVEL 01 — STANDARD</option>
@@ -299,17 +333,17 @@
                         <small id="map-preview-desc">Synth-pulse night streets & neon storefronts.</small>
                     </div>
                     <div class="threat-card">
-                        <span>THREAT RATING</span>
+                        <span id="threat-card-header">THREAT RATING</span>
                         <strong id="threat-label">STANDARD</strong>
                         <small id="threat-desc">Balanced enemy strength</small>
                     </div>
                 </div>
             </div>
 
-            <!-- Section 3: Web-ID Co-Op Multiplayer -->
+            <!-- Section 04: Web-ID Multiplayer & Pre-Match Lobby -->
             <div class="menu-section">
                 <div class="menu-section-title">
-                    <div>03 // SQUAD LINK (P2P CO-OP)</div>
+                    <div>04 // MULTIPLAYER LOBBY (WEB-ID)</div>
                     <span id="mp-status-badge" class="text-amber-400">INITIALIZING...</span>
                 </div>
                 <div class="setup-grid">
@@ -325,7 +359,7 @@
                         </div>
                     </div>
                     <div class="setup-field">
-                        JOIN FRIEND'S ID
+                        JOIN LOBBY BY ID
                         <div class="flex gap-1.5">
                             <input id="join-peer-id" type="text" placeholder="DC-1234"
                                 class="w-full px-2.5 py-2 rounded-lg border border-slate-600 bg-[#070d18] text-slate-100 font-hud text-xs uppercase outline-none focus:border-cyan-400" />
@@ -336,21 +370,37 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex justify-between items-center mt-2.5 text-[10px] font-hud text-slate-400">
-                    <span id="mp-mode-text">SOLO / HOST READY</span>
-                    <span>ALLIES LINKED: <strong id="mp-ally-count" class="text-emerald-400">0</strong></span>
+
+                <!-- Waiting Room Lobby Controls & Roster -->
+                <div class="lobby-box">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div>
+                            <div class="font-hud text-[10px] font-bold text-cyan-300">WAITING ROOM LOBBY</div>
+                            <div id="mp-mode-text" class="text-[10px] text-slate-400">HOSTING LOBBY • WAITING FOR PLAYERS</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-switch-team" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-hud text-[9px] font-bold cursor-pointer">
+                                SWITCH TEAM
+                            </button>
+                            <button id="btn-toggle-ready" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/60 text-amber-300 font-hud text-[9px] font-bold cursor-pointer">
+                                READY UP
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="lobby-roster-list" class="space-y-1.5">
+                        <!-- Populated dynamically with connected players, teams, and ready states -->
+                    </div>
                 </div>
             </div>
 
-            <!-- Section 4: Hostile Intel / Zombie Bestiary -->
-            <div class="menu-section">
+            <!-- Section 05: Hostile Intel (Hidden in PvP Mode) -->
+            <div id="zombie-intel-section" class="menu-section">
                 <div class="menu-section-title">
-                    <div>04 // HOSTILE INTEL</div>
+                    <div>05 // HOSTILE INTEL</div>
                     <span id="zombie-sector-badge" class="text-red-400">SECTOR THREATS</span>
                 </div>
-                <div id="zombie-intel-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <!-- Populated dynamically based on selected map -->
-                </div>
+                <div id="zombie-intel-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
             </div>
 
             <div class="menu-footer-note">
@@ -372,7 +422,7 @@
             <div class="text-xs font-hud uppercase tracking-widest text-amber-400 mb-1">TACTICAL PAUSE</div>
             <h2 class="font-hud text-3xl font-black text-white mb-2">OPERATIONS HALTED</h2>
             <p class="text-xs text-slate-400 mb-6">
-                Squad Web-ID: <span id="pause-peer-id" class="font-hud text-emerald-400 font-bold">---</span>
+                Lobby Web-ID: <span id="pause-peer-id" class="font-hud text-emerald-400 font-bold">---</span>
             </p>
 
             <div class="space-y-3">
@@ -383,17 +433,17 @@
                     GRAPHICS & CONTROLS
                 </button>
                 <button id="btn-restart-pause" class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-700 text-amber-300 font-hud text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-600 transition cursor-pointer">
-                    RESTART MISSION
+                    RESTART MATCH
                 </button>
                 <button id="btn-menu-pause" class="w-full py-3 px-6 bg-slate-950 hover:bg-slate-800 text-slate-400 font-hud text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-800 transition cursor-pointer">
-                    ABORT TO MAIN MENU
+                    RETURN TO LOBBY
                 </button>
             </div>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- SETTINGS MODAL (GRAPHICS, SENSITIVITY, BGM, BRIGHTNESS & HUD LAYOUT)  -->
+    <!-- SETTINGS MODAL                                                        -->
     <!-- ===================================================================== -->
     <div id="settings-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
         <div class="w-full max-w-md p-6 sm:p-7 rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl">
@@ -403,7 +453,6 @@
             </div>
 
             <div class="space-y-5">
-                <!-- Graphics Quality Preset -->
                 <div>
                     <div class="text-[11px] font-hud uppercase tracking-wider text-slate-400 mb-2">Graphics Preset</div>
                     <div class="grid grid-cols-3 gap-2">
@@ -416,45 +465,37 @@
                     </p>
                 </div>
 
-                <!-- Aim Sensitivity -->
                 <div>
                     <div class="flex justify-between text-[11px] font-hud uppercase tracking-wider mb-1.5">
                         <span class="text-slate-400">Look Sensitivity</span>
                         <span id="setting-sens-val" class="text-cyan-400 font-bold">1.0x</span>
                     </div>
-                    <input id="setting-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="1.0"
-                        class="w-full accent-cyan-400 cursor-pointer" />
+                    <input id="setting-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="1.0" class="w-full accent-cyan-400 cursor-pointer" />
                 </div>
 
-                <!-- Background Music Volume -->
                 <div>
                     <div class="flex justify-between text-[11px] font-hud uppercase tracking-wider mb-1.5">
                         <span class="text-slate-400">Sector Music (BGM)</span>
                         <span id="setting-bgm-val" class="text-emerald-400 font-bold">60%</span>
                     </div>
-                    <input id="setting-bgm" type="range" min="0" max="100" step="5" value="60"
-                        class="w-full accent-emerald-400 cursor-pointer" />
+                    <input id="setting-bgm" type="range" min="0" max="100" step="5" value="60" class="w-full accent-emerald-400 cursor-pointer" />
                 </div>
 
-                <!-- Display Brightness -->
                 <div>
                     <div class="flex justify-between text-[11px] font-hud uppercase tracking-wider mb-1.5">
                         <span class="text-slate-400">Brightness</span>
                         <span id="setting-brightness-val" class="text-amber-400 font-bold">100%</span>
                     </div>
-                    <input id="setting-brightness" type="range" min="60" max="180" step="5" value="100"
-                        class="w-full accent-amber-400 cursor-pointer" />
+                    <input id="setting-brightness" type="range" min="60" max="180" step="5" value="100" class="w-full accent-amber-400 cursor-pointer" />
                 </div>
 
-                <!-- Mobile HUD Layout Customizer -->
                 <div class="pt-2 border-t border-slate-800">
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <div class="text-[11px] font-hud uppercase tracking-wider text-slate-300">Mobile Controls Layout</div>
                             <p class="text-[10px] text-slate-400">Drag & resize joystick and combat buttons</p>
                         </div>
-                        <button type="button" id="btn-edit-hud-layout"
-                            class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-hud text-[10px] font-bold uppercase tracking-wider cursor-pointer transition">
+                        <button type="button" id="btn-edit-hud-layout" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-hud text-[10px] font-bold uppercase tracking-wider cursor-pointer transition">
                             EDIT LAYOUT
                         </button>
                     </div>
@@ -468,25 +509,25 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- GAME OVER SCREEN                                                      -->
+    <!-- GAME OVER / PVP MATCH END SCREEN                                      -->
     <!-- ===================================================================== -->
     <div id="gameover-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-red-950/85 backdrop-blur-md">
         <div class="w-full max-w-md p-7 rounded-3xl bg-slate-900 border border-red-500/50 text-center shadow-2xl">
-            <div class="text-xs font-hud uppercase tracking-widest text-red-400 mb-1">SIGNAL LOST</div>
-            <h2 class="font-hud text-3xl sm:text-4xl font-black text-white mb-2">YOU WERE OVERRUN</h2>
-            <p class="text-xs sm:text-sm text-slate-400 mb-6">The horde breached your perimeter.</p>
+            <div id="gameover-subtitle" class="text-xs font-hud uppercase tracking-widest text-red-400 mb-1">SIGNAL LOST</div>
+            <h2 id="gameover-title" class="font-hud text-3xl sm:text-4xl font-black text-white mb-2">YOU WERE OVERRUN</h2>
+            <p id="gameover-desc" class="text-xs sm:text-sm text-slate-400 mb-6">The horde breached your perimeter.</p>
 
             <div class="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-950/90 border border-slate-800 mb-6">
                 <div>
-                    <div class="text-[11px] uppercase text-slate-400 font-semibold">Wave</div>
+                    <div id="final-stat1-label" class="text-[11px] uppercase text-slate-400 font-semibold">Wave</div>
                     <div id="final-wave" class="font-hud text-2xl font-black text-amber-400">1</div>
                 </div>
                 <div>
-                    <div class="text-[11px] uppercase text-slate-400 font-semibold">Kills</div>
+                    <div id="final-stat2-label" class="text-[11px] uppercase text-slate-400 font-semibold">Kills</div>
                     <div id="final-kills" class="font-hud text-2xl font-black text-red-400">0</div>
                 </div>
                 <div>
-                    <div class="text-[11px] uppercase text-slate-400 font-semibold">Score</div>
+                    <div id="final-stat3-label" class="text-[11px] uppercase text-slate-400 font-semibold">Score</div>
                     <div id="final-score" class="font-hud text-2xl font-black text-emerald-400">0</div>
                 </div>
             </div>
@@ -495,7 +536,7 @@
                 PLAY AGAIN
             </button>
             <button id="btn-menu-gameover" class="w-full mt-3 py-3 px-6 bg-slate-800 hover:bg-slate-700 text-slate-200 font-hud text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-600 transition cursor-pointer">
-                MAIN MENU
+                RETURN TO LOBBY
             </button>
         </div>
     </div>

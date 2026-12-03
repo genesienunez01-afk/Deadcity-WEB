@@ -561,6 +561,15 @@ const PLAYER_RADIUS = 0.55;
 const GRAVITY = 26.0;
 const JUMP_VELOCITY = 9.5;
 
+function smoothAlpha(rate, dt) {
+    return 1 - Math.exp(-rate * dt);
+}
+
+function smoothAngle(current, target, rate, dt) {
+    const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+    return current + difference * smoothAlpha(rate, dt);
+}
+
 const CHARACTER_CLASSES = {
     ranger: {
         label: 'RANGER',
@@ -809,6 +818,7 @@ function applyBrightness(scale = 1.0) {
 }
 
 let gameState = 'START';
+let selectedGameMode = 'coop';
 const player = {
     name: 'RANGER-' + Math.floor(100 + Math.random() * 899),
     survivorClass: 'ranger',
@@ -1194,18 +1204,20 @@ class MultiplayerManager {
 
     update(dt, isMoving) {
         this.remotePlayers.forEach((rp) => {
-            rp.group.position.x = THREE.MathUtils.lerp(rp.group.position.x, rp.targetPos.x, dt * 14);
-            rp.group.position.y = THREE.MathUtils.lerp(rp.group.position.y, Math.max(0, rp.targetPos.y - PLAYER_HEIGHT), dt * 14);
-            rp.group.position.z = THREE.MathUtils.lerp(rp.group.position.z, rp.targetPos.z, dt * 14);
-            rp.group.rotation.y = rp.targetYaw;
+            const positionAlpha = smoothAlpha(14, dt);
+            rp.group.position.x = THREE.MathUtils.lerp(rp.group.position.x, rp.targetPos.x, positionAlpha);
+            rp.group.position.y = THREE.MathUtils.lerp(rp.group.position.y, Math.max(0, rp.targetPos.y - PLAYER_HEIGHT), positionAlpha);
+            rp.group.position.z = THREE.MathUtils.lerp(rp.group.position.z, rp.targetPos.z, positionAlpha);
+            rp.group.rotation.y = smoothAngle(rp.group.rotation.y, rp.targetYaw, 14, dt);
 
             if (rp.isMoving) {
                 rp.walkPhase += dt * 12;
                 rp.leftLeg.rotation.x = Math.sin(rp.walkPhase) * 0.55;
                 rp.rightLeg.rotation.x = -Math.sin(rp.walkPhase) * 0.55;
             } else {
-                rp.leftLeg.rotation.x = THREE.MathUtils.lerp(rp.leftLeg.rotation.x, 0, dt * 10);
-                rp.rightLeg.rotation.x = THREE.MathUtils.lerp(rp.rightLeg.rotation.x, 0, dt * 10);
+                const legAlpha = smoothAlpha(10, dt);
+                rp.leftLeg.rotation.x = THREE.MathUtils.lerp(rp.leftLeg.rotation.x, 0, legAlpha);
+                rp.rightLeg.rotation.x = THREE.MathUtils.lerp(rp.rightLeg.rotation.x, 0, legAlpha);
             }
         });
 
@@ -2561,8 +2573,8 @@ function updateGame(dt) {
 
     if (player.isReloading) {
         player.reloadTimer -= dt;
-        gunGroup.rotation.x = THREE.MathUtils.lerp(gunGroup.rotation.x, -0.68, dt * 10);
-        gunGroup.rotation.z = THREE.MathUtils.lerp(gunGroup.rotation.z, 0.32, dt * 10);
+        gunGroup.rotation.x = THREE.MathUtils.lerp(gunGroup.rotation.x, -0.68, smoothAlpha(10, dt));
+        gunGroup.rotation.z = THREE.MathUtils.lerp(gunGroup.rotation.z, 0.32, smoothAlpha(10, dt));
         if (player.reloadTimer <= 0) {
             const needed = player.magSize - player.ammoMag;
             const toLoad = Math.min(needed, player.ammoReserve);
@@ -2573,11 +2585,11 @@ function updateGame(dt) {
             updateHUD();
         }
     } else {
-        gunGroup.rotation.x = THREE.MathUtils.lerp(gunGroup.rotation.x, 0, dt * 12);
-        gunGroup.rotation.z = THREE.MathUtils.lerp(gunGroup.rotation.z, 0, dt * 12);
+        gunGroup.rotation.x = THREE.MathUtils.lerp(gunGroup.rotation.x, 0, smoothAlpha(12, dt));
+        gunGroup.rotation.z = THREE.MathUtils.lerp(gunGroup.rotation.z, 0, smoothAlpha(12, dt));
     }
 
-    player.recoilOffset = THREE.MathUtils.lerp(player.recoilOffset, 0, dt * 16);
+    player.recoilOffset = THREE.MathUtils.lerp(player.recoilOffset, 0, smoothAlpha(16, dt));
 
     const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
@@ -2599,7 +2611,7 @@ function updateGame(dt) {
         const regenRate = player.survivorClass === 'recon' ? 28 : 18;
         player.stamina = Math.min(player.maxStamina, player.stamina + regenRate * dt);
         sprintVignette.style.opacity = '0';
-        if (!isMoving) crosshair.classList.remove('spread');
+        crosshair.classList.remove('spread');
     }
 
     const activeSpeed = isSprinting ? cls.sprintSpeed : cls.walkSpeed;
@@ -2643,8 +2655,9 @@ function updateGame(dt) {
         gunGroup.position.x = 0.28 + Math.cos(player.bobTimer * 0.5) * 0.016;
         gunGroup.position.y = -0.25 + Math.abs(Math.sin(player.bobTimer * 0.5)) * 0.016;
     } else {
-        gunGroup.position.x = THREE.MathUtils.lerp(gunGroup.position.x, 0.28, dt * 8);
-        gunGroup.position.y = THREE.MathUtils.lerp(gunGroup.position.y, -0.25, dt * 8);
+        const restAlpha = smoothAlpha(8, dt);
+        gunGroup.position.x = THREE.MathUtils.lerp(gunGroup.position.x, 0.28, restAlpha);
+        gunGroup.position.y = THREE.MathUtils.lerp(gunGroup.position.y, -0.25, restAlpha);
     }
     gunGroup.position.z = -0.45 + player.recoilOffset;
 
@@ -2694,8 +2707,8 @@ function updateGame(dt) {
         );
 
         if (!mp.isHost && z.netTargetPos) {
-            z.mesh.position.lerp(z.netTargetPos, dt * 10);
-            z.mesh.rotation.y = z.netTargetRot;
+            z.mesh.position.lerp(z.netTargetPos, smoothAlpha(10, dt));
+            z.mesh.rotation.y = smoothAngle(z.mesh.rotation.y, z.netTargetRot, 10, dt);
         } else {
             let targetPos = player.position;
             let bestDistSq =
@@ -3144,6 +3157,8 @@ document.addEventListener('mouseup', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+    if (gameState !== 'PLAYING') return;
+
     const code = event.code;
     if (code === 'KeyW' || code === 'ArrowUp') keys.w = true;
     if (code === 'KeyS' || code === 'ArrowDown') keys.s = true;
@@ -3555,6 +3570,44 @@ document.getElementById('btn-hud-save')?.addEventListener('click', () => {
 });
 
 // --- UI & SETTINGS EVENT LISTENERS ---
+function selectGameMode(mode) {
+    const modes = {
+        coop: { label: 'CO-OP SURVIVAL', startLabel: 'DEPLOY INTO SECTOR' },
+        tdm: { label: 'TEAM DEATHMATCH', startLabel: 'DEPLOY INTO TDM' },
+        ffa: { label: 'FREE-FOR-ALL', startLabel: 'DEPLOY INTO FFA' }
+    };
+    const selectedMode = modes[mode];
+    if (!selectedMode) return;
+
+    selectedGameMode = mode;
+    document.querySelectorAll('[data-gamemode]').forEach((button) => {
+        const isSelected = button.dataset.gamemode === selectedGameMode;
+        button.classList.toggle('active', isSelected);
+        button.setAttribute('aria-pressed', String(isSelected));
+    });
+
+    const isCoop = mode === 'coop';
+    const modeBadge = document.getElementById('mode-badge');
+    modeBadge.textContent = selectedMode.label;
+    modeBadge.classList.toggle('text-emerald-400', isCoop);
+    modeBadge.classList.toggle('text-cyan-400', mode === 'tdm');
+    modeBadge.classList.toggle('text-rose-400', mode === 'ffa');
+
+    document.getElementById('level-select-wrapper').classList.toggle('hidden', !isCoop);
+    document.getElementById('zombie-intel-section').classList.toggle('hidden', !isCoop);
+    document.querySelector('.threat-card').classList.toggle('hidden', !isCoop);
+    document.getElementById('btn-start').textContent = selectedMode.startLabel;
+
+    document.getElementById('hud-coop-stats').classList.toggle('hidden', !isCoop);
+    document.getElementById('hud-pvp-stats').classList.toggle('hidden', isCoop);
+    document.getElementById('hud-tdm-scores').classList.toggle('hidden', mode !== 'tdm');
+}
+
+document.querySelectorAll('[data-gamemode]').forEach((button) => {
+    button.addEventListener('click', () => selectGameMode(button.dataset.gamemode));
+});
+selectGameMode(selectedGameMode);
+
 document.getElementById('touch-pause').addEventListener('click', () => {
     if (!isEditingHudLayout) pauseGame();
 });

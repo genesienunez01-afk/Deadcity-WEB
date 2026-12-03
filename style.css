@@ -592,3 +592,139 @@ body {
     outline: 2px solid #38bdf8 !important;
     box-shadow: 0 0 20px rgba(56, 189, 248, 0.65) !important;
 }
+
+/* ========================================================================== 
+   DEAD CITY 3D — HTML-matched menu, lobby, modal and responsive refinements
+   ========================================================================== */
+:root {
+    color-scheme: dark;
+    --dc-red: #ef4444;
+    --dc-cyan: #38bdf8;
+    --dc-amber: #fbbf24;
+    --dc-panel: rgba(8, 14, 26, .94);
+    --dc-line: rgba(100, 116, 139, .35);
+}
+
+button, input, select { font: inherit; }
+button { -webkit-user-select: none; user-select: none; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--dc-cyan);
+    outline-offset: 3px;
+}
+
+#game-canvas { background: #070b14; }
+#killfeed-container {
+    position: fixed; top: 78px; right: 18px; z-index: 14;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    pointer-events: none; max-width: min(360px, 80vw);
+}
+.killfeed-item {
+    padding: 7px 11px; border: 1px solid rgba(148,163,184,.25);
+    border-radius: 9px; background: rgba(2,6,23,.82); color: #e2e8f0;
+    font: 700 9px 'Orbitron', sans-serif; letter-spacing: .04em;
+    box-shadow: 0 8px 24px rgba(0,0,0,.28); animation: feedIn .2s ease-out;
+}
+@keyframes feedIn { from { opacity:0; transform:translateX(12px) } to { opacity:1; transform:translateX(0) } }
+
+#start-screen, #pause-screen, #settings-modal, #gameover-screen { overflow-y: auto; }
+.menu-panel {
+    width: min(100%, 760px); max-height: calc(100dvh - 32px);
+    padding: clamp(16px, 3vw, 30px);
+    background: linear-gradient(145deg, rgba(15,23,42,.98), rgba(5,10,20,.98));
+    border: 1px solid rgba(148,163,184,.22);
+    box-shadow: 0 28px 90px rgba(0,0,0,.65), inset 0 1px rgba(255,255,255,.035);
+}
+.menu-section {
+    position: relative; overflow: hidden;
+    background: linear-gradient(145deg, rgba(2,6,23,.82), rgba(15,23,42,.58));
+    border-color: rgba(100,116,139,.32);
+}
+.menu-section::before {
+    content: ''; position: absolute; left: 0; top: 14px; bottom: 14px;
+    width: 2px; background: linear-gradient(transparent, rgba(239,68,68,.8), transparent);
+}
+.menu-section-title { gap: 12px; line-height: 1.5; }
+.mode-pill-group {
+    display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px;
+}
+.mode-btn {
+    min-height: 42px; padding: 9px 10px; border-radius: 10px;
+    border: 1px solid rgba(100,116,139,.45); background: rgba(15,23,42,.8);
+    color: #94a3b8; font: 800 9px 'Orbitron', sans-serif;
+    letter-spacing: .045em; cursor: pointer;
+    transition: .18s ease; overflow-wrap: anywhere;
+}
+.mode-btn:hover { border-color: rgba(248,113,113,.7); color: #f8fafc; transform: translateY(-1px); }
+.mode-btn.active {
+    color: #fecaca; border-color: rgba(239,68,68,.85);
+    background: linear-gradient(135deg, rgba(127,29,29,.55), rgba(30,41,59,.9));
+    box-shadow: inset 0 0 18px rgba(239,68,68,.12), 0 0 16px rgba(239,68,68,.08);
+}
+.mode-btn:disabled { opacity: .55; cursor: not-allowed; }
+.setup-field input, .setup-field select {
+    min-width: 0; width: 100%; min-height: 38px; padding: 9px 10px;
+    border: 1px solid rgba(100,116,139,.65); border-radius: 9px;
+    background: #070d18; color: #f1f5f9; font: 600 12px Inter, sans-serif;
+}
+.setup-field input:focus, .setup-field select:focus {
+    border-color: var(--dc-red); box-shadow: 0 0 0 3px rgba(239,68,68,.12); outline: none;
+}
+.setup-field input[readonly] { color: #6ee7b7; }
+.lobby-box {
+    margin-top: 12px; padding: 13px; border-radius: 13px;
+    border: 1px solid rgba(56,189,248,.25);
+    background: linear-gradient(135deg, rgba(8,47,73,.22), rgba(2,6,23,.8));
+}
+#lobby-roster-list:empty::after {
+    content: 'No squad members connected yet. Share your Web-ID to invite a player.';
+    display: block; padding: 10px; border: 1px dashed rgba(100,116,139,.35);
+    border-radius: 8px; color: #64748b; text-align: center;
+    font: 10px Inter, sans-serif;
+}
+.lobby-roster-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border: 1px solid rgba(100,116,139,.25);
+    border-radius: 8px; background: rgba(2,6,23,.55); color: #cbd5e1;
+    font: 600 10px Inter, sans-serif;
+}
+.lobby-roster-item .ready-state { color: #fbbf24; font: 800 8px 'Orbitron',sans-serif; }
+.map-preview { min-height: 76px; }
+.threat-card { min-height: 76px; }
+#settings-modal > div, #pause-screen > div, #gameover-screen > div {
+    width: min(100%, 460px); max-height: calc(100dvh - 32px); overflow-y: auto;
+    box-shadow: 0 24px 80px rgba(0,0,0,.55);
+}
+.gfx-btn.active, .gfx-btn[aria-pressed="true"] {
+    border-color: rgba(251,191,36,.9); background: rgba(245,158,11,.16); color: #fcd34d;
+}
+#hud { z-index: 10; }
+#crosshair { z-index: 12; }
+#respawn-overlay { z-index: 25; }
+#hud-editor-bar { pointer-events: auto; }
+
+@media (max-width: 640px) {
+    #start-screen { align-items: flex-start; padding: 10px; }
+    .menu-panel { max-height: calc(100dvh - 20px); border-radius: 19px; }
+    .menu-section { padding: 11px; margin-bottom: 10px; }
+    .menu-section-title { font-size: 9px; }
+    .mode-pill-group { grid-template-columns: 1fr; gap: 6px; }
+    .mode-btn { min-height: 37px; text-align: left; padding: 9px 12px; }
+    .map-preview-row { grid-template-columns: 1fr 1fr; }
+    .setup-grid { grid-template-columns: 1fr; }
+    #hud { padding: 10px; }
+    #hud > div:first-child { gap: 6px; }
+    #hud-coop-stats > div, #hud-pvp-stats > div { padding: 7px 9px; }
+    .mission-chip { top: 9px; font-size: 8px; }
+    #killfeed-container { top: 62px; right: 8px; }
+}
+@media (max-width: 380px) {
+    .map-preview-row { grid-template-columns: 1fr; }
+    #hud-coop-stats { max-width: calc(100vw - 20px); }
+    #hud-coop-stats > div { padding: 6px 7px; }
+    #hud-coop-stats .font-hud { font-size: 14px; }
+    .touch-joystick { left: 14px; bottom: 92px; width: 100px; height: 100px; }
+    .touch-action-controls { right: 12px; bottom: 88px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
