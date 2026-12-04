@@ -728,3 +728,28 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+/* === RED VS BLUE TEAM SELECTOR BUTTONS === */
+.team-choice-btn {
+    border-color: rgba(100, 116, 139, 0.45);
+    background: rgba(15, 23, 42, 0.8);
+    color: #94a3b8;
+}
+
+.team-choice-btn:hover {
+    color: #f8fafc;
+    transform: translateY(-1px);
+}
+
+.team-choice-btn.active-red {
+    color: #fecdd3;
+    border-color: rgba(244, 63, 94, 0.9);
+    background: linear-gradient(135deg, rgba(159, 18, 57, 0.6), rgba(30, 41, 59, 0.92));
+    box-shadow: 0 0 18px rgba(244, 63, 94, 0.25);
+}
+
+.team-choice-btn.active-blue {
+    color: #bae6fd;
+    border-color: rgba(56, 189, 248, 0.9);
+    background: linear-gradient(135deg, rgba(7, 89, 133, 0.6), rgba(30, 41, 59, 0.92));
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+}

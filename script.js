@@ -2,10 +2,10 @@ import * as THREE from 'three';
 
 /**
  * ============================================================================
- * DEAD CITY 3D - Complete Tactical Zombie Survival FPS
+ * DEAD CITY 3D - Complete Tactical Zombie Survival & PvP FPS
  * Maps: Neon District, Darkwood Forest, Hollow Cemetery, Abandoned Mall
+ * Modes: Zombie Survival (Solo/Co-Op), PvP Team Deathmatch (Red vs Blue), PvP FFA
  * Zombies: Shambler, Jogger (2x Speed), Gunner (2x HP), Aggression (Explosive DoT + Blur)
- * Features: Touch-Contact Melee Fix + Mobile HUD Layout Customizer
  * ============================================================================
  */
 
@@ -399,7 +399,7 @@ class SoundEngine {
 
 const sound = new SoundEngine();
 
-// --- 2. LIGHTWEIGHT SMOOTH TEXTURE GENERATOR ---
+// --- 2. ENHANCED PROCEDURAL TEXTURE GENERATOR ---
 class TextureFactory {
     static createBuildingMaterial(baseHex, litChance = 0.34) {
         const w = 256;
@@ -506,44 +506,237 @@ class TextureFactory {
         return tex;
     }
 
-    static createZombieClothTexture(baseHex) {
+    // High-Detail Necrotic Skin & Wound Texture with Bump Map
+    static createZombieSkinMaterial(baseHex, veinHex = '#2e1065', woundHex = '#7f1d1d', roughness = 0.78) {
+        const size = 256;
         const c = document.createElement('canvas');
-        c.width = 128;
-        c.height = 128;
+        c.width = size;
+        c.height = size;
         const ctx = c.getContext('2d');
 
-        ctx.fillStyle = baseHex;
-        ctx.fillRect(0, 0, 128, 128);
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width = size;
+        bumpCanvas.height = size;
+        const bCtx = bumpCanvas.getContext('2d');
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
 
-        for (let i = 0; i < 8; i++) {
-            ctx.fillStyle = 'rgba(127, 29, 29, 0.5)';
+        // Base skin tone
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        // Mottled necrotic skin patches & pores
+        for (let i = 0; i < 420; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const r = 1.5 + Math.random() * 6;
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.06)';
             ctx.beginPath();
-            ctx.arc(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 8, 0, Math.PI * 2);
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            bCtx.fillStyle = i % 2 === 0 ? '#686868' : '#969696';
+            bCtx.fillRect(x, y, 2, 2);
+        }
+
+        // Branching infected veins
+        ctx.strokeStyle = veinHex;
+        ctx.globalAlpha = 0.42;
+        for (let v = 0; v < 14; v++) {
+            let vx = Math.random() * size;
+            let vy = Math.random() * size;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(vx, vy);
+            for (let seg = 0; seg < 6; seg++) {
+                vx += (Math.random() - 0.5) * 32;
+                vy += (Math.random() - 0.5) * 32;
+                ctx.lineTo(vx, vy);
+            }
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+
+        // Deep lacerations, bruises & dried blood
+        for (let w = 0; w < 6; w++) {
+            const wx = 20 + Math.random() * (size - 40);
+            const wy = 20 + Math.random() * (size - 40);
+            const len = 14 + Math.random() * 26;
+            const angle = Math.random() * Math.PI;
+
+            ctx.save();
+            ctx.translate(wx, wy);
+            ctx.rotate(angle);
+
+            // Bruised halo
+            ctx.fillStyle = 'rgba(30, 27, 75, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, len * 0.7, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Open wound gash
+            ctx.strokeStyle = woundHex;
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(-len / 2, 0);
+            ctx.lineTo(len / 2, 0);
+            ctx.stroke();
+
+            // Dark clotted center + bump groove
+            ctx.strokeStyle = '#3b0712';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-len / 2 + 2, 0);
+            ctx.lineTo(len / 2 - 2, 0);
+            ctx.stroke();
+
+            bCtx.save();
+            bCtx.translate(wx, wy);
+            bCtx.rotate(angle);
+            bCtx.strokeStyle = '#1f1f1f';
+            bCtx.lineWidth = 3.5;
+            bCtx.beginPath();
+            bCtx.moveTo(-len / 2, 0);
+            bCtx.lineTo(len / 2, 0);
+            bCtx.stroke();
+            bCtx.restore();
+
+            ctx.restore();
+        }
+
+        const map = new THREE.CanvasTexture(c);
+        map.colorSpace = THREE.SRGBColorSpace;
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+
+        return new THREE.MeshStandardMaterial({
+            map,
+            bumpMap,
+            bumpScale: 0.035,
+            roughness,
+            metalness: 0.05
+        });
+    }
+
+    // High-Detail Tattered Clothing, Armor Straps & Grime Texture
+    static createZombieOutfitMaterial(baseHex, style = 'civilian') {
+        const size = 256;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width = size;
+        bumpCanvas.height = size;
+        const bCtx = bumpCanvas.getContext('2d');
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
+
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        // Woven fabric cross-hatch grain
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        for (let y = 0; y < size; y += 4) {
+            ctx.fillRect(0, y, size, 1);
+            bCtx.fillStyle = '#707070';
+            bCtx.fillRect(0, y, size, 1);
+        }
+        for (let x = 0; x < size; x += 4) {
+            ctx.fillRect(x, 0, 1, size);
+        }
+
+        // Dirt & grime smudges
+        for (let i = 0; i < 45; i++) {
+            ctx.fillStyle = 'rgba(12, 10, 9, 0.22)';
+            ctx.beginPath();
+            ctx.arc(Math.random() * size, Math.random() * size, 6 + Math.random() * 18, 0, Math.PI * 2);
             ctx.fill();
         }
 
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
+        // Archetype-specific tactical details
+        if (style === 'gunner') {
+            // Kevlar armor plates, webbing straps & metallic buckles
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            ctx.fillRect(18, 22, size - 36, size - 44);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(18, 22, size - 36, size - 44);
+
+            // MOLLE webbing straps
+            ctx.fillStyle = '#090d16';
+            for (let row = 46; row < size - 45; row += 28) {
+                ctx.fillRect(24, row, size - 48, 8);
+                bCtx.fillStyle = '#c8c8c8';
+                bCtx.fillRect(24, row, size - 48, 8);
+            }
+        } else if (style === 'aggression') {
+            // Biohazard containment stripes & scorched cracks
+            ctx.fillStyle = '#f97316';
+            for (let s = -size; s < size * 2; s += 32) {
+                ctx.beginPath();
+                ctx.moveTo(s, size - 44);
+                ctx.lineTo(s + 14, size - 44);
+                ctx.lineTo(s + 30, size - 16);
+                ctx.lineTo(s + 16, size - 16);
+                ctx.closePath();
+                ctx.fill();
+            }
+        } else if (style === 'jogger') {
+            // Athletic racing stripes
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.72)';
+            ctx.fillRect(26, 0, 8, size);
+            ctx.fillRect(size - 34, 0, 8, size);
+        }
+
+        // Ripped cloth tears & dried blood splatters
+        for (let i = 0; i < 12; i++) {
+            const bx = Math.random() * size;
+            const by = Math.random() * size;
+            ctx.fillStyle = 'rgba(127, 29, 29, 0.62)';
+            ctx.beginPath();
+            ctx.arc(bx, by, 4 + Math.random() * 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Fabric tear slit
+            if (i % 2 === 0) {
+                ctx.fillStyle = '#09090b';
+                ctx.fillRect(bx - 8, by, 16, 3);
+                bCtx.fillStyle = '#262626';
+                bCtx.fillRect(bx - 8, by, 16, 3);
+            }
+        }
+
+        const map = new THREE.CanvasTexture(c);
+        map.colorSpace = THREE.SRGBColorSpace;
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+
+        return new THREE.MeshStandardMaterial({
+            map,
+            bumpMap,
+            bumpScale: 0.04,
+            roughness: style === 'gunner' ? 0.55 : 0.85,
+            metalness: style === 'gunner' ? 0.25 : 0.05
+        });
     }
 
-    static createNameplateTexture(name, classColorHex = '#38bdf8') {
+    static createNameplateTexture(name, badgeColorHex = '#38bdf8') {
         const c = document.createElement('canvas');
         c.width = 256;
         c.height = 64;
         const ctx = c.getContext('2d');
 
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
         ctx.beginPath();
         ctx.roundRect(12, 12, 232, 40, 12);
         ctx.fill();
 
-        ctx.strokeStyle = classColorHex;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = badgeColorHex;
+        ctx.lineWidth = 3.5;
         ctx.stroke();
 
         ctx.fillStyle = '#f8fafc';
-        ctx.font = '700 22px Orbitron, sans-serif';
+        ctx.font = '800 21px Orbitron, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(name.toUpperCase(), 128, 33);
@@ -560,6 +753,7 @@ const PLAYER_HEIGHT = 1.75;
 const PLAYER_RADIUS = 0.55;
 const GRAVITY = 26.0;
 const JUMP_VELOCITY = 9.5;
+const PVP_SCORE_LIMIT = 15;
 
 function smoothAlpha(rate, dt) {
     return 1 - Math.exp(-rate * dt);
@@ -655,8 +849,8 @@ const ZOMBIE_INTEL = [
         tag: 'INFECTED',
         tagClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
         borderClass: 'border-slate-700/90',
-        desc: 'Standard infected civilian. Relentless in numbers; aim for the head for 110 instant lethal damage.',
-        stats: '1x HP • 1x SPD • ALL MAPS',
+        desc: 'Standard infected civilian. Deals 10 melee damage; aim for the head for 110 instant lethal damage.',
+        stats: '1x HP • 10 DMG • ALL MAPS',
         maps: ['city', 'mall', 'forest', 'cemetery']
     },
     {
@@ -665,8 +859,8 @@ const ZOMBIE_INTEL = [
         tag: '2X SPEED',
         tagClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
         borderClass: 'border-amber-700/60',
-        desc: 'Thin, brown-skinned sprinter that charges at 2x speed to close distance rapidly.',
-        stats: '0.75x HP • 2x SPD • FOREST & CEMETERY',
+        desc: 'Lean sprinter that charges at 2x speed with light 8-damage claw strikes.',
+        stats: '0.75x HP • 2x SPD • 8 DMG',
         maps: ['forest', 'cemetery']
     },
     {
@@ -675,8 +869,8 @@ const ZOMBIE_INTEL = [
         tag: '2X HEALTH',
         tagClass: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
         borderClass: 'border-sky-700/60',
-        desc: 'Tall, heavily built armored brute with 2x health, heavy melee strikes, and strong knockback resistance.',
-        stats: '2x HP • HEAVY ARMOR • CITY, MALL & CEMETERY',
+        desc: 'Armored tactical brute with 2x health, 18-damage heavy strikes, and strong knockback resistance.',
+        stats: '2x HP • HEAVY ARMOR • 18 DMG',
         maps: ['city', 'mall', 'cemetery']
     },
     {
@@ -685,8 +879,8 @@ const ZOMBIE_INTEL = [
         tag: 'VOLATILE',
         tagClass: 'bg-orange-500/15 text-orange-300 border-orange-500/40',
         borderClass: 'border-orange-700/60',
-        desc: 'Unstable crimson host with a glowing chest core. Detonates on contact or death—inflicting 3s burn damage & 2s blurred vision.',
-        stats: 'EXPLODES • 3s DOT + 2s BLUR • FOREST & CEMETERY',
+        desc: 'Unstable host with glowing chest core. Detonates for 12 blast damage + 2.5s mild burn & blur.',
+        stats: 'EXPLODES • 12 BLAST + 4/s DOT',
         maps: ['forest', 'cemetery']
     }
 ];
@@ -819,9 +1013,14 @@ function applyBrightness(scale = 1.0) {
 
 let gameState = 'START';
 let selectedGameMode = 'coop';
+
 const player = {
     name: 'RANGER-' + Math.floor(100 + Math.random() * 899),
     survivorClass: 'ranger',
+    team: 'red', // 'red' or 'blue'
+    isReady: false,
+    isDead: false,
+    respawnTimer: 0,
     position: new THREE.Vector3(0, PLAYER_HEIGHT, 8),
     velocity: new THREE.Vector3(0, 0, 0),
     yaw: 0,
@@ -854,6 +1053,13 @@ const stats = {
     spawnTimer: 0
 };
 
+const pvpStats = {
+    myKills: 0,
+    myDeaths: 0,
+    redScore: 0,
+    blueScore: 0
+};
+
 const keys = { w: false, a: false, s: false, d: false, space: false, shift: false };
 let isMouseDown = false;
 let isEditingHudLayout = false;
@@ -870,7 +1076,7 @@ const burningBarrels = [];
 const extraPointLights = [];
 let ambientDustPoints;
 
-// Shared Low-Lag Geometries for Zombies & Allies
+// Shared Low-Lag Geometries
 const SHARED_GEO = {
     zombieLeg: new THREE.CapsuleGeometry(0.11, 0.56, 4, 8),
     zombieTorso: new THREE.CylinderGeometry(0.32, 0.27, 0.88, 10),
@@ -904,7 +1110,22 @@ let lookTouchId = null;
 let lastLookX = 0;
 let lastLookY = 0;
 
-// --- 4. WEB-ID MULTIPLAYER ENGINE ---
+function addKillfeedMessage(text, colorClass = 'text-slate-200') {
+    const container = document.getElementById('killfeed-container');
+    if (!container) return;
+    const item = document.createElement('div');
+    item.className = `killfeed-item ${colorClass}`;
+    item.textContent = text;
+    container.appendChild(item);
+    while (container.children.length > 5) {
+        container.removeChild(container.firstChild);
+    }
+    setTimeout(() => {
+        if (item.parentNode) item.remove();
+    }, 4500);
+}
+
+// --- 4. WEB-ID MULTIPLAYER ENGINE (CO-OP + PVP TEAM DEATHMATCH + FFA) ---
 class MultiplayerManager {
     constructor() {
         this.peer = null;
@@ -921,6 +1142,7 @@ class MultiplayerManager {
     init() {
         if (typeof window.Peer === 'undefined') {
             this.setStatus('OFFLINE (NO PEERJS)', 'text-red-400');
+            this.renderLobbyRoster();
             return;
         }
         const shortId = 'DC-' + Math.floor(1000 + Math.random() * 9000);
@@ -933,6 +1155,7 @@ class MultiplayerManager {
             if (idInput) idInput.value = id;
             if (pauseId) pauseId.textContent = id;
             this.setStatus('ONLINE • READY', 'text-emerald-400');
+            this.renderLobbyRoster();
         });
 
         this.peer.on('connection', (conn) => {
@@ -946,6 +1169,8 @@ class MultiplayerManager {
         this.peer.on('error', (err) => {
             this.setStatus('ID ERROR: ' + err.type.toUpperCase(), 'text-amber-400');
         });
+
+        this.renderLobbyRoster();
     }
 
     setStatus(text, colorClass) {
@@ -968,8 +1193,8 @@ class MultiplayerManager {
             this.hostConn = conn;
             this.setupConnection(conn, false);
             this.setStatus('LINKED TO ' + cleanId, 'text-emerald-400');
-            document.getElementById('mp-mode-text').textContent = 'SQUAD MEMBER (' + cleanId + ')';
-            showFloatingFeedback('JOINED SQUAD ' + cleanId, 'text-cyan-400');
+            document.getElementById('mp-mode-text').textContent = 'CONNECTED TO HOST (' + cleanId + ')';
+            showFloatingFeedback('JOINED LOBBY ' + cleanId, 'text-cyan-400');
         });
 
         conn.on('error', () => {
@@ -977,10 +1202,25 @@ class MultiplayerManager {
         });
     }
 
+    getHelloPayload() {
+        return {
+            type: 'hello',
+            peerId: this.myId,
+            name: player.name,
+            survivorClass: player.survivorClass,
+            team: player.team,
+            isReady: player.isReady,
+            gameMode: selectedGameMode,
+            map: document.getElementById('map-select')?.value || 'city',
+            level: document.getElementById('level-select')?.value || '1',
+            inMatch: gameState === 'PLAYING'
+        };
+    }
+
     setupConnection(conn, incomingFromClient) {
         if (incomingFromClient) {
             this.clientConns.set(conn.peer, conn);
-            document.getElementById('mp-mode-text').textContent = 'SQUAD HOST';
+            document.getElementById('mp-mode-text').textContent = 'HOSTING LOBBY • ' + (this.clientConns.size + 1) + ' PLAYERS';
         }
 
         conn.on('data', (msg) => this.handleMessage(conn.peer, msg));
@@ -991,21 +1231,16 @@ class MultiplayerManager {
                 this.hostConn = null;
                 this.isHost = true;
                 this.setStatus('HOST DISCONNECTED', 'text-red-400');
-                document.getElementById('mp-mode-text').textContent = 'SOLO / HOST READY';
+                document.getElementById('mp-mode-text').textContent = 'HOSTING LOBBY • WAITING FOR PLAYERS';
             }
             this.removeRemotePlayer(conn.peer);
             this.updateSquadUI();
+            this.renderLobbyRoster();
         });
 
-        this.sendToConn(conn, {
-            type: 'hello',
-            name: player.name,
-            survivorClass: player.survivorClass,
-            map: document.getElementById('map-select')?.value || 'city',
-            level: document.getElementById('level-select')?.value || '1'
-        });
-
+        this.sendToConn(conn, this.getHelloPayload());
         this.updateSquadUI();
+        this.renderLobbyRoster();
     }
 
     sendToConn(conn, payload) {
@@ -1022,36 +1257,76 @@ class MultiplayerManager {
         }
     }
 
+    broadcastLobbyUpdate() {
+        this.renderLobbyRoster();
+        if (this.remotePlayers.size > 0 || !this.isHost) {
+            this.broadcast(this.getHelloPayload());
+        }
+    }
+
     handleMessage(senderId, msg) {
         if (!msg || !msg.type) return;
 
         switch (msg.type) {
             case 'hello': {
-                this.ensureRemotePlayer(senderId, msg.name || 'ALLY', msg.survivorClass || 'ranger');
-                if (!this.isHost && msg.map) {
-                    const mapSel = document.getElementById('map-select');
-                    const lvlSel = document.getElementById('level-select');
-                    if (mapSel) mapSel.value = msg.map;
-                    if (lvlSel) lvlSel.value = msg.level;
-                    applyDeploymentPreview();
-                } else if (this.isHost) {
-                    this.sendToConn(this.clientConns.get(senderId), {
-                        type: 'hello',
-                        name: player.name,
-                        survivorClass: player.survivorClass,
-                        map: document.getElementById('map-select')?.value || 'city',
-                        level: document.getElementById('level-select')?.value || '1'
-                    });
+                const pid = msg.peerId || senderId;
+                if (pid === this.myId) return;
+
+                const rp = this.ensureRemotePlayer(
+                    pid,
+                    msg.name || 'OPERATIVE',
+                    msg.survivorClass || 'ranger',
+                    msg.team || 'blue',
+                    !!msg.isReady
+                );
+                this.updateRemotePlayerAppearance(rp, msg.name, msg.survivorClass, msg.team, !!msg.isReady);
+
+                if (!this.isHost) {
+                    if (msg.gameMode && msg.gameMode !== selectedGameMode) {
+                        selectGameMode(msg.gameMode, true);
+                    }
+                    if (msg.map) {
+                        const mapSel = document.getElementById('map-select');
+                        const lvlSel = document.getElementById('level-select');
+                        if (mapSel) mapSel.value = msg.map;
+                        if (lvlSel && msg.level) lvlSel.value = msg.level;
+                        applyDeploymentPreview();
+                    }
+                    if (msg.inMatch && gameState === 'START') {
+                        requestPlay(true);
+                    }
+                } else {
+                    // Host relays updated player info to all other connected clients
+                    this.broadcast({ ...msg, peerId: pid }, senderId);
                 }
+
                 this.updateSquadUI();
+                this.renderLobbyRoster();
+                break;
+            }
+            case 'start_match': {
+                if (!this.isHost) {
+                    if (msg.gameMode) selectGameMode(msg.gameMode, true);
+                    if (msg.map) {
+                        const mapSel = document.getElementById('map-select');
+                        const lvlSel = document.getElementById('level-select');
+                        if (mapSel) mapSel.value = msg.map;
+                        if (lvlSel && msg.level) lvlSel.value = msg.level;
+                    }
+                    requestPlay(true);
+                }
                 break;
             }
             case 'state': {
-                const rp = this.ensureRemotePlayer(senderId, msg.name, msg.survivorClass);
+                const rp = this.ensureRemotePlayer(senderId, msg.name, msg.survivorClass, msg.team || 'blue');
+                if (rp.team !== msg.team || rp.name !== msg.name) {
+                    this.updateRemotePlayerAppearance(rp, msg.name, msg.survivorClass, msg.team, rp.isReady);
+                }
                 rp.targetPos.set(msg.x, msg.y, msg.z);
                 rp.targetYaw = msg.yaw;
                 rp.spotlight.visible = !!msg.flashlightOn;
                 rp.isMoving = !!msg.isMoving;
+                rp.group.visible = !msg.isDead;
                 if (this.isHost) {
                     this.broadcast({ ...msg, type: 'relayed_state', relayFrom: senderId }, senderId);
                 }
@@ -1059,19 +1334,37 @@ class MultiplayerManager {
             }
             case 'relayed_state': {
                 if (msg.relayFrom && msg.relayFrom !== this.myId) {
-                    const rp = this.ensureRemotePlayer(msg.relayFrom, msg.name, msg.survivorClass);
+                    const rp = this.ensureRemotePlayer(msg.relayFrom, msg.name, msg.survivorClass, msg.team || 'blue');
+                    if (rp.team !== msg.team || rp.name !== msg.name) {
+                        this.updateRemotePlayerAppearance(rp, msg.name, msg.survivorClass, msg.team, rp.isReady);
+                    }
                     rp.targetPos.set(msg.x, msg.y, msg.z);
                     rp.targetYaw = msg.yaw;
                     rp.spotlight.visible = !!msg.flashlightOn;
                     rp.isMoving = !!msg.isMoving;
+                    rp.group.visible = !msg.isDead;
                 }
                 break;
             }
             case 'shoot': {
                 const start = new THREE.Vector3(msg.sx, msg.sy, msg.sz);
                 const end = new THREE.Vector3(msg.ex, msg.ey, msg.ez);
-                spawnBulletTracer(start, end);
+                spawnBulletTracer(start, end, msg.team === 'red' ? 0xf43f5e : msg.team === 'blue' ? 0x38bdf8 : 0xfef08a);
                 if (start.distanceTo(player.position) < 42) sound.playGunshot(0.45);
+                if (this.isHost) this.broadcast(msg, senderId);
+                break;
+            }
+            case 'pvp_hit': {
+                if (msg.targetPeerId === this.myId) {
+                    if (selectedGameMode === 'tdm' && msg.attackerTeam === player.team) return;
+                    applyPvPDamageToLocalPlayer(msg.damage, msg.attackerName, msg.attackerId, msg.attackerTeam, msg.isHead);
+                } else if (this.isHost) {
+                    this.broadcast(msg, senderId);
+                }
+                break;
+            }
+            case 'pvp_kill': {
+                handlePvPKillEvent(msg);
                 if (this.isHost) this.broadcast(msg, senderId);
                 break;
             }
@@ -1093,14 +1386,34 @@ class MultiplayerManager {
         }
     }
 
-    ensureRemotePlayer(peerId, name = 'ALLY', survivorClass = 'ranger') {
+    getPlayerBadgeHex(team) {
+        if (selectedGameMode === 'tdm') {
+            return team === 'red' ? '#f43f5e' : '#38bdf8';
+        }
+        if (selectedGameMode === 'ffa') {
+            return '#fb7185';
+        }
+        return '#34d399';
+    }
+
+    getPlayerArmorHex(team, survivorClass) {
+        if (selectedGameMode === 'tdm') {
+            return team === 'red' ? 0xe11d48 : 0x0284c7;
+        }
+        if (selectedGameMode === 'ffa') {
+            return 0xd97706;
+        }
+        const cls = CHARACTER_CLASSES[survivorClass] || CHARACTER_CLASSES.ranger;
+        return cls.gunAccent;
+    }
+
+    ensureRemotePlayer(peerId, name = 'OPERATIVE', survivorClass = 'ranger', team = 'blue', isReady = false) {
         if (this.remotePlayers.has(peerId)) return this.remotePlayers.get(peerId);
 
         const group = new THREE.Group();
-        const cls = CHARACTER_CLASSES[survivorClass] || CHARACTER_CLASSES.ranger;
-        const armorMat = new THREE.MeshLambertMaterial({ color: cls.gunAccent });
+        const armorMat = new THREE.MeshLambertMaterial({ color: this.getPlayerArmorHex(team, survivorClass) });
         const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-        const visorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const visorMat = new THREE.MeshBasicMaterial({ color: team === 'red' ? 0xfda4af : 0x7dd3fc });
 
         const leftLeg = new THREE.Mesh(SHARED_GEO.zombieLeg, darkMat);
         leftLeg.position.set(-0.16, 0.41, 0);
@@ -1135,25 +1448,72 @@ class MultiplayerManager {
         group.add(spotlight);
         group.add(spotlight.target);
 
+        const labelText = selectedGameMode === 'tdm' ? `[${team.toUpperCase()}] ${name}` : name;
         const spriteMat = new THREE.SpriteMaterial({
-            map: TextureFactory.createNameplateTexture(name, '#' + cls.gunAccent.toString(16).padStart(6, '0')),
+            map: TextureFactory.createNameplateTexture(labelText, this.getPlayerBadgeHex(team)),
             transparent: true
         });
         const nameSprite = new THREE.Sprite(spriteMat);
         nameSprite.position.set(0, 2.48, 0);
-        nameSprite.scale.set(1.6, 0.4, 1);
+        nameSprite.scale.set(1.85, 0.45, 1);
         group.add(nameSprite);
 
         group.position.set(0, 0, 8);
         scene.add(group);
 
         const rp = {
-            peerId, name, survivorClass, group, leftLeg, rightLeg, spotlight,
+            peerId,
+            name,
+            survivorClass,
+            team,
+            isReady,
+            group,
+            torso,
+            head,
+            visor,
+            nameSprite,
+            leftLeg,
+            rightLeg,
+            spotlight,
             targetPos: new THREE.Vector3(0, PLAYER_HEIGHT, 8),
-            targetYaw: 0, walkPhase: 0, isMoving: false
+            targetYaw: 0,
+            walkPhase: 0,
+            isMoving: false
         };
+
+        // Tag meshes for PvP bullet raycasting
+        [torso, head, leftLeg, rightLeg].forEach(mesh => {
+            mesh.userData = {
+                isRemotePlayer: true,
+                isHead: mesh === head,
+                remotePlayer: rp
+            };
+        });
+
         this.remotePlayers.set(peerId, rp);
         return rp;
+    }
+
+    updateRemotePlayerAppearance(rp, name, survivorClass, team, isReady) {
+        if (!rp) return;
+        rp.name = name || rp.name;
+        rp.survivorClass = survivorClass || rp.survivorClass;
+        rp.team = team || rp.team;
+        rp.isReady = isReady;
+
+        rp.torso.material.color.setHex(this.getPlayerArmorHex(rp.team, rp.survivorClass));
+        rp.visor.material.color.setHex(rp.team === 'red' ? 0xfda4af : 0x7dd3fc);
+
+        const labelText = selectedGameMode === 'tdm' ? `[${rp.team.toUpperCase()}] ${rp.name}` : rp.name;
+        if (rp.nameSprite.material.map) rp.nameSprite.material.map.dispose();
+        rp.nameSprite.material.map = TextureFactory.createNameplateTexture(labelText, this.getPlayerBadgeHex(rp.team));
+        rp.nameSprite.material.needsUpdate = true;
+    }
+
+    refreshAllRemoteAppearances() {
+        this.remotePlayers.forEach(rp => {
+            this.updateRemotePlayerAppearance(rp, rp.name, rp.survivorClass, rp.team, rp.isReady);
+        });
     }
 
     removeRemotePlayer(peerId) {
@@ -1164,15 +1524,82 @@ class MultiplayerManager {
         }
     }
 
+    renderLobbyRoster() {
+        const list = document.getElementById('lobby-roster-list');
+        if (!list) return;
+
+        const entries = [
+            {
+                id: this.myId || 'YOU',
+                name: (document.getElementById('player-name-input')?.value.trim() || player.name).toUpperCase(),
+                team: player.team,
+                cls: (document.getElementById('character-select')?.value || player.survivorClass).toUpperCase(),
+                isReady: player.isReady,
+                isSelf: true
+            }
+        ];
+
+        this.remotePlayers.forEach(rp => {
+            entries.push({
+                id: rp.peerId,
+                name: rp.name,
+                team: rp.team,
+                cls: rp.survivorClass.toUpperCase(),
+                isReady: rp.isReady,
+                isSelf: false
+            });
+        });
+
+        list.innerHTML = entries.map(p => {
+            const teamTag = selectedGameMode === 'tdm'
+                ? (p.team === 'red'
+                    ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/60 text-rose-300 font-hud text-[8px] font-black">RED TEAM</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-500/60 text-sky-300 font-hud text-[8px] font-black">BLUE TEAM</span>`)
+                : `<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-hud text-[8px]">${p.cls}</span>`;
+
+            const readyHtml = p.isReady
+                ? `<span class="text-emerald-400 font-hud text-[8px] font-black">READY</span>`
+                : `<span class="ready-state">STANDBY</span>`;
+
+            return `
+                <div class="lobby-roster-item">
+                    <div class="flex items-center gap-2 min-w-0">
+                        ${teamTag}
+                        <span class="truncate font-bold text-slate-100">${p.name} ${p.isSelf ? '(YOU)' : ''}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-[9px] text-slate-500 font-hud">${p.cls}</span>
+                        ${readyHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
     updateSquadUI() {
         const count = this.remotePlayers.size;
-        const allyEl = document.getElementById('mp-ally-count');
         const hudSquad = document.getElementById('hud-squad-count');
-        if (allyEl) allyEl.textContent = count;
-        if (hudSquad) hudSquad.textContent = count + 1;
+        const hudSquadLabel = document.getElementById('hud-squad-label');
+        if (selectedGameMode === 'tdm') {
+            if (hudSquadLabel) hudSquadLabel.textContent = 'Team';
+            if (hudSquad) {
+                hudSquad.textContent = player.team.toUpperCase();
+                hudSquad.className = player.team === 'red'
+                    ? 'font-hud text-xs sm:text-sm font-bold text-rose-400 mt-1'
+                    : 'font-hud text-xs sm:text-sm font-bold text-sky-400 mt-1';
+            }
+        } else {
+            if (hudSquadLabel) hudSquadLabel.textContent = selectedGameMode === 'ffa' ? 'Players' : 'Squad';
+            if (hudSquad) {
+                hudSquad.textContent = count + 1;
+                hudSquad.className = 'font-hud text-xs sm:text-sm font-bold text-emerald-300 mt-1';
+            }
+        }
     }
 
     applyWorldSync(msg) {
+        if (selectedGameMode !== 'coop') return;
+
         if (msg.wave && msg.wave !== stats.wave) {
             stats.wave = msg.wave;
             const banner = document.getElementById('wave-banner');
@@ -1230,6 +1657,8 @@ class MultiplayerManager {
                 type: 'state',
                 name: player.name,
                 survivorClass: player.survivorClass,
+                team: player.team,
+                isDead: player.isDead,
                 x: Number(player.position.x.toFixed(2)),
                 y: Number(player.position.y.toFixed(2)),
                 z: Number(player.position.z.toFixed(2)),
@@ -1239,7 +1668,7 @@ class MultiplayerManager {
             });
         }
 
-        if (this.isHost) {
+        if (this.isHost && selectedGameMode === 'coop') {
             this.zombieSyncAccumulator += dt;
             if (this.zombieSyncAccumulator >= 0.085) {
                 this.zombieSyncAccumulator = 0;
@@ -1574,7 +2003,6 @@ function buildForestEnvironment() {
 
     buildPerimeterWalls(0x0f1f14, 14);
 
-    // Ranger Cabin
     const cabinMat = new THREE.MeshLambertMaterial({ color: 0x452b18 });
     const roofMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(9, 4.4, 7), cabinMat);
@@ -1586,13 +2014,11 @@ function buildForestEnvironment() {
     worldGroup.add(cabinRoof);
     addStaticBoxCollider(-18, -18, 9, 7, 5);
 
-    // Campfires
     createBurningBarrel(-7, 7);
     createBurningBarrel(9, -8);
     createBurningBarrel(-24, 16);
     createBurningBarrel(24, -22);
 
-    // Pine Trees
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x3b2314 });
     const foliageMat1 = new THREE.MeshLambertMaterial({ color: 0x13381e });
     const foliageMat2 = new THREE.MeshLambertMaterial({ color: 0x1a4726 });
@@ -1631,7 +2057,6 @@ function buildForestEnvironment() {
         addStaticBoxCollider(tx, tz, 1.1 * scale, 1.1 * scale, 8 * scale);
     }
 
-    // Mossy Boulders
     for (let i = 0; i < 24; i++) {
         const rx = (Math.random() - 0.5) * 130;
         const rz = (Math.random() - 0.5) * 130;
@@ -1663,7 +2088,6 @@ function buildCemeteryEnvironment() {
 
     buildPerimeterWalls(0x1e1b2e, 12);
 
-    // Central Gothic Chapel
     const stoneMat = new THREE.MeshLambertMaterial({ color: 0x3f3f46 });
     const darkRoofMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
 
@@ -1677,7 +2101,6 @@ function buildCemeteryEnvironment() {
     worldGroup.add(spire);
     addStaticBoxCollider(0, -24, 11, 14, 12);
 
-    // Eerie Purple Lantern Pillars
     [-35, -15, 5, 25, 45].forEach(lz => {
         [-5.2, 5.2].forEach(lx => {
             const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.6, 0.65), stoneMat);
@@ -1700,7 +2123,6 @@ function buildCemeteryEnvironment() {
         });
     });
 
-    // Side Crypts
     [[-34, -20], [34, -20], [-34, 22], [34, 22]].forEach(([cx, cz]) => {
         const crypt = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.5, 8.5), stoneMat);
         crypt.position.set(cx, 2.25, cz);
@@ -1712,7 +2134,6 @@ function buildCemeteryEnvironment() {
         addStaticBoxCollider(cx, cz, 7.5, 8.5, 6);
     });
 
-    // Gravestones
     const graveGeo = new THREE.BoxGeometry(1.1, 1.55, 0.35);
     for (let gx = -56; gx <= 56; gx += 7.5) {
         for (let gz = -56; gz <= 56; gz += 8) {
@@ -1749,7 +2170,6 @@ function buildMallEnvironment() {
 
     buildPerimeterWalls(0x1f1924, 16);
 
-    // Central Dry Fountain
     const fountainMat = new THREE.MeshLambertMaterial({ color: 0x78716c });
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 1.1, 16), fountainMat);
     basin.position.set(0, 0.55, -2);
@@ -1760,7 +2180,6 @@ function buildMallEnvironment() {
     worldGroup.add(tier);
     addStaticBoxCollider(0, -2, 8.2, 8.2, 3.0);
 
-    // Storefronts
     const storeMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     const stores = [
         { x: -34, z: -38, text: 'TECH ZONE', bg: '#0f172a', glow: '#38bdf8', light: 0x38bdf8 },
@@ -1792,7 +2211,6 @@ function buildMallEnvironment() {
         extraPointLights.push(light);
     });
 
-    // Support Columns
     const colMat = new THREE.MeshLambertMaterial({ color: 0x57534e });
     [-42, -18, 18, 42].forEach(cz => {
         [-14, 14].forEach(cx => {
@@ -2048,24 +2466,24 @@ function buildFirstPersonTacticalRifle() {
     camera.add(gunGroup);
 }
 
-// --- 7. ZOMBIE ARCHETYPES: SHAMBLER, JOGGER, GUNNER & AGGRESSION ---
+// --- 7. ZOMBIE ARCHETYPES WITH DETAILED TEXTURES & BALANCED DAMAGE ---
 const clothMatCache = [
-    new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#334155') }),
-    new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#3f2e3e') }),
-    new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#292524') })
+    TextureFactory.createZombieOutfitMaterial('#334155', 'civilian'),
+    TextureFactory.createZombieOutfitMaterial('#3f2e3e', 'civilian'),
+    TextureFactory.createZombieOutfitMaterial('#292524', 'civilian')
 ];
-const joggerOutfitMat = new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#5c3a21') });
-const gunnerArmorMat = new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#1e293b') });
-const aggressionSuitMat = new THREE.MeshLambertMaterial({ map: TextureFactory.createZombieClothTexture('#7c2d12') });
+const joggerOutfitMat = TextureFactory.createZombieOutfitMaterial('#5c3a21', 'jogger');
+const gunnerArmorMat = TextureFactory.createZombieOutfitMaterial('#1e293b', 'gunner');
+const aggressionSuitMat = TextureFactory.createZombieOutfitMaterial('#7c2d12', 'aggression');
 
-const zombiePantsMat = new THREE.MeshLambertMaterial({ color: 0x18181b });
+const zombiePantsMat = TextureFactory.createZombieOutfitMaterial('#18181b', 'civilian');
 const zombieSkinMats = {
-    SHAMBLER: new THREE.MeshLambertMaterial({ color: 0x587a52 }),
-    JOGGER: new THREE.MeshLambertMaterial({ color: 0x854d27 }),
-    GUNNER: new THREE.MeshLambertMaterial({ color: 0x4b5563 }),
-    AGGRESSION: new THREE.MeshLambertMaterial({ color: 0xb91c1c })
+    SHAMBLER: TextureFactory.createZombieSkinMaterial('#587a52', '#1e3a2f', '#7f1d1d', 0.8),
+    JOGGER: TextureFactory.createZombieSkinMaterial('#8c532c', '#451a03', '#991b1b', 0.72),
+    GUNNER: TextureFactory.createZombieSkinMaterial('#52525b', '#1e1b4b', '#7f1d1d', 0.75),
+    AGGRESSION: TextureFactory.createZombieSkinMaterial('#b91c1c', '#fef08a', '#450a0a', 0.65)
 };
-const bruteVestMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+const bruteVestMat = TextureFactory.createZombieOutfitMaterial('#0f172a', 'gunner');
 const explosiveCoreMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
 const eyeRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 const eyeYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
@@ -2078,29 +2496,16 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
 
     if (!forcedArchetype) {
         if (activeMap === 'city' || activeMap === 'mall') {
-            if (roll < 0.30) {
-                archetype = 'GUNNER';
-            } else {
-                archetype = 'SHAMBLER';
-            }
+            archetype = roll < 0.30 ? 'GUNNER' : 'SHAMBLER';
         } else if (activeMap === 'forest') {
-            if (roll < 0.42) {
-                archetype = 'JOGGER';
-            } else if (roll < 0.78) {
-                archetype = 'AGGRESSION';
-            } else {
-                archetype = 'SHAMBLER';
-            }
+            if (roll < 0.42) archetype = 'JOGGER';
+            else if (roll < 0.78) archetype = 'AGGRESSION';
+            else archetype = 'SHAMBLER';
         } else if (activeMap === 'cemetery') {
-            if (roll < 0.25) {
-                archetype = 'JOGGER';
-            } else if (roll < 0.48) {
-                archetype = 'AGGRESSION';
-            } else if (roll < 0.72) {
-                archetype = 'GUNNER';
-            } else {
-                archetype = 'SHAMBLER';
-            }
+            if (roll < 0.25) archetype = 'JOGGER';
+            else if (roll < 0.48) archetype = 'AGGRESSION';
+            else if (roll < 0.72) archetype = 'GUNNER';
+            else archetype = 'SHAMBLER';
         }
     }
 
@@ -2193,22 +2598,23 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
     const baseHp = Math.round(95 + (waveMultiplier - 1) * 20);
     const baseSpeed = Math.min(4.8, 3.0 + (waveMultiplier - 1) * 0.25 + Math.random() * 0.35);
 
+    // Reasonable, fair zombie damage values
     let maxHp = baseHp;
     let speed = baseSpeed;
-    let damage = 15;
+    let damage = 10; // Shambler: 10 hits to down a 100 HP Ranger
 
     if (archetype === 'JOGGER') {
         maxHp = Math.round(baseHp * 0.75);
         speed = baseSpeed * 2.0;
-        damage = 13;
+        damage = 8; // Fast sprinter, lighter claw strike
     } else if (archetype === 'GUNNER') {
         maxHp = baseHp * 2;
         speed = Math.max(2.1, baseSpeed * 0.72);
-        damage = 28;
+        damage = 18; // Heavy brute melee
     } else if (archetype === 'AGGRESSION') {
         maxHp = Math.round(baseHp * 0.9);
         speed = baseSpeed * 1.25;
-        damage = 18;
+        damage = 12; // Explosion burst + 4/s burn DoT
     }
 
     const zombieObj = {
@@ -2242,6 +2648,8 @@ function createZombie(x, z, waveMultiplier = 1, forcedArchetype = null, forcedId
 }
 
 function spawnZombieAtPerimeter() {
+    if (selectedGameMode !== 'coop') return;
+
     const streetCoords = [-45, -15, 15, 45];
     let bestPos = new THREE.Vector3(45, 0, 45);
 
@@ -2291,9 +2699,9 @@ function spawnShellCasing() {
     shellCasings.push({ mesh: shell, vel, life: 1.0 });
 }
 
-function spawnBulletTracer(startPos, endPos) {
+function spawnBulletTracer(startPos, endPos, colorHex = 0xfef08a) {
     const geo = new THREE.BufferGeometry().setFromPoints([startPos, endPos]);
-    const mat = new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
+    const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
     const line = new THREE.Line(geo, mat);
     scene.add(line);
     tracers.push({ mesh: line, life: 0.075 });
@@ -2327,7 +2735,7 @@ function showFloatingFeedback(text, colorClass) {
     setTimeout(() => el.remove(), 700);
 }
 
-// --- 9. COLLISION, COMBAT & WEAPON LOGIC ---
+// --- 9. COLLISION, COMBAT & PVP LOGIC ---
 function checkCollisionXZ(x, z, radius) {
     const limit = CITY_SIZE / 2 - 2.3;
     if (x < -limit || x > limit || z < -limit || z > limit) return true;
@@ -2341,8 +2749,134 @@ function checkCollisionXZ(x, z, radius) {
     return false;
 }
 
+function getSpawnPointForPlayer() {
+    if (selectedGameMode === 'tdm') {
+        const baseZ = player.team === 'red' ? -45 : 45;
+        for (let i = 0; i < 12; i++) {
+            const sx = (Math.random() - 0.5) * 32;
+            const sz = baseZ + (Math.random() - 0.5) * 14;
+            if (!checkCollisionXZ(sx, sz, PLAYER_RADIUS)) {
+                return { x: sx, z: sz, yaw: player.team === 'red' ? Math.PI : 0 };
+            }
+        }
+        return { x: 0, z: baseZ, yaw: player.team === 'red' ? Math.PI : 0 };
+    }
+
+    if (selectedGameMode === 'ffa') {
+        const spots = [[-45, -45], [45, -45], [-45, 45], [45, 45], [0, -45], [0, 45], [-45, 0], [45, 0]];
+        const pick = spots[Math.floor(Math.random() * spots.length)];
+        return { x: pick[0], z: pick[1], yaw: Math.atan2(pick[0], pick[1]) };
+    }
+
+    const offset = mp.remotePlayers.size * 1.8;
+    return { x: offset, z: 8, yaw: 0 };
+}
+
+function applyPvPDamageToLocalPlayer(damage, attackerName, attackerId, attackerTeam, isHead) {
+    if (gameState !== 'PLAYING' || player.isDead) return;
+
+    player.health = Math.max(0, player.health - damage);
+    sound.playPlayerHurt();
+    updateHUD();
+
+    damageVignette.style.opacity = '1';
+    setTimeout(() => { damageVignette.style.opacity = '0'; }, 240);
+
+    if (player.health <= 0) {
+        player.isDead = true;
+        player.respawnTimer = 3.0;
+        pvpStats.myDeaths++;
+        isMouseDown = false;
+        updateHUD();
+
+        const killPayload = {
+            type: 'pvp_kill',
+            killerId: attackerId,
+            killerName: attackerName,
+            killerTeam: attackerTeam,
+            victimId: mp.myId,
+            victimName: player.name,
+            victimTeam: player.team,
+            isHead
+        };
+
+        handlePvPKillEvent(killPayload);
+        mp.broadcast(killPayload);
+
+        const overlay = document.getElementById('respawn-overlay');
+        const killerTxt = document.getElementById('respawn-killer-text');
+        const cdTxt = document.getElementById('respawn-countdown');
+        if (killerTxt) killerTxt.textContent = `ELIMINATED BY ${attackerName.toUpperCase()}`;
+        if (cdTxt) cdTxt.textContent = '3';
+        if (overlay) overlay.classList.remove('hidden');
+    }
+}
+
+function handlePvPKillEvent(msg) {
+    if (selectedGameMode === 'coop') return;
+
+    const headTag = msg.isHead ? ' [HEADSHOT]' : '';
+    const colorClass = msg.killerTeam === 'red' ? 'text-rose-300' : msg.killerTeam === 'blue' ? 'text-sky-300' : 'text-amber-300';
+    addKillfeedMessage(`${msg.killerName} ⌖ ${msg.victimName}${headTag}`, colorClass);
+
+    if (msg.killerId === mp.myId) {
+        pvpStats.myKills++;
+    }
+
+    if (selectedGameMode === 'tdm') {
+        if (msg.killerTeam === 'red') pvpStats.redScore++;
+        else if (msg.killerTeam === 'blue') pvpStats.blueScore++;
+    }
+
+    updateHUD();
+
+    // Check 15-kill victory condition
+    if (selectedGameMode === 'tdm') {
+        if (pvpStats.redScore >= PVP_SCORE_LIMIT || pvpStats.blueScore >= PVP_SCORE_LIMIT) {
+            const winningTeam = pvpStats.redScore >= PVP_SCORE_LIMIT ? 'RED' : 'BLUE';
+            triggerPvPMatchEnd(winningTeam === player.team.toUpperCase(), `${winningTeam} TEAM VICTORY`);
+        }
+    } else if (selectedGameMode === 'ffa') {
+        if (pvpStats.myKills >= PVP_SCORE_LIMIT) {
+            triggerPvPMatchEnd(true, `${player.name} WINS FFA`);
+        } else if (msg.killerId !== mp.myId && msg.killerTotalKills >= PVP_SCORE_LIMIT) {
+            triggerPvPMatchEnd(false, `${msg.killerName} WINS FFA`);
+        }
+    }
+}
+
+function triggerPvPMatchEnd(didWin, headline) {
+    gameState = 'GAMEOVER';
+    sound.stopMapBGM();
+    clearControlInputs();
+    document.getElementById('respawn-overlay')?.classList.add('hidden');
+    if (document.pointerLockElement === canvas) {
+        document.exitPointerLock();
+    }
+
+    document.getElementById('gameover-subtitle').textContent = didWin ? 'MATCH VICTORY' : 'MATCH COMPLETE';
+    document.getElementById('gameover-title').textContent = headline;
+    document.getElementById('gameover-desc').textContent =
+        selectedGameMode === 'tdm'
+            ? `Final Score — RED ${pvpStats.redScore} : ${pvpStats.blueScore} BLUE`
+            : 'Free-For-All elimination target reached.';
+
+    document.getElementById('final-stat1-label').textContent = 'Team';
+    document.getElementById('final-wave').textContent = selectedGameMode === 'tdm' ? player.team.toUpperCase() : 'FFA';
+    document.getElementById('final-stat2-label').textContent = 'Kills';
+    document.getElementById('final-kills').textContent = pvpStats.myKills;
+    document.getElementById('final-stat3-label').textContent = 'Deaths';
+    document.getElementById('final-score').textContent = pvpStats.myDeaths;
+
+    hud.classList.add('hidden');
+    crosshair.classList.add('hidden');
+    touchControls.classList.remove('active');
+    pauseScreen.classList.add('hidden');
+    gameoverScreen.classList.remove('hidden');
+}
+
 function shootWeapon() {
-    if (gameState !== 'PLAYING' || player.isReloading || player.fireCooldown > 0) return;
+    if (gameState !== 'PLAYING' || player.isDead || player.isReloading || player.fireCooldown > 0) return;
 
     const cls = CHARACTER_CLASSES[player.survivorClass] || CHARACTER_CLASSES.ranger;
 
@@ -2375,10 +2909,19 @@ function shootWeapon() {
     const muzzleWorldPos = new THREE.Vector3();
     muzzleFlashMesh.getWorldPosition(muzzleWorldPos);
 
-    const zombieMeshes = [];
-    zombies.forEach(z => zombieMeshes.push(...z.mesh.children));
+    // Collect shootable target meshes (Zombies in Co-Op, Remote Players in PvP)
+    const targetMeshes = [];
+    if (selectedGameMode === 'coop') {
+        zombies.forEach(z => targetMeshes.push(...z.mesh.children));
+    } else {
+        mp.remotePlayers.forEach(rp => {
+            if (rp.group.visible) {
+                targetMeshes.push(rp.torso, rp.head, rp.leftLeg, rp.rightLeg);
+            }
+        });
+    }
 
-    const zombieHits = raycaster.intersectObjects(zombieMeshes, false);
+    const entityHits = raycaster.intersectObjects(targetMeshes, false);
 
     let wallDist = 150;
     const envHits = raycaster.intersectObjects(worldGroup.children, true);
@@ -2390,50 +2933,80 @@ function shootWeapon() {
 
     let finalEndPoint;
 
-    if (zombieHits.length > 0 && zombieHits[0].distance < wallDist) {
-        const hit = zombieHits[0];
+    if (entityHits.length > 0 && entityHits[0].distance < wallDist) {
+        const hit = entityHits[0];
         finalEndPoint = hit.point;
-        const zObj = hit.object.userData.zombie;
         const isHead = hit.object.userData.isHead;
 
-        spawnBulletTracer(muzzleWorldPos, hit.point);
-        spawnImpactParticles(hit.point, 0xdc2626, isHead ? 12 : 6);
+        if (hit.object.userData.isZombiePart) {
+            const zObj = hit.object.userData.zombie;
+            spawnBulletTracer(muzzleWorldPos, hit.point);
+            spawnImpactParticles(hit.point, 0xdc2626, isHead ? 12 : 6);
 
-        crosshair.classList.add('hit');
-        setTimeout(() => crosshair.classList.remove('hit'), 110);
+            crosshair.classList.add('hit');
+            setTimeout(() => crosshair.classList.remove('hit'), 110);
 
-        if (zObj && zObj.hp > 0) {
-            const dmg = isHead ? 110 : 36;
-            zObj.hp -= dmg;
-            zObj.hitFlashTimer = 0.12;
+            if (zObj && zObj.hp > 0) {
+                const dmg = isHead ? 110 : 36;
+                zObj.hp -= dmg;
+                zObj.hitFlashTimer = 0.12;
 
-            const pushScale = zObj.archetype === 'GUNNER' ? 1.8 : isHead ? 7.8 : 4.5;
-            const pushDir = raycaster.ray.direction.clone().setY(0).normalize();
-            zObj.knockbackVel.addScaledVector(pushDir, pushScale);
+                const pushScale = zObj.archetype === 'GUNNER' ? 1.8 : isHead ? 7.8 : 4.5;
+                const pushDir = raycaster.ray.direction.clone().setY(0).normalize();
+                zObj.knockbackVel.addScaledVector(pushDir, pushScale);
 
-            sound.playHit(isHead);
+                sound.playHit(isHead);
 
-            if (isHead) {
-                showFloatingFeedback('HEADSHOT! -110', 'text-amber-400');
+                if (isHead) {
+                    showFloatingFeedback('HEADSHOT! -110', 'text-amber-400');
+                } else {
+                    showFloatingFeedback('-36', 'text-slate-200');
+                }
+
+                if (!mp.isHost) {
+                    mp.broadcast({ type: 'hit_zombie', zombieId: zObj.id, damage: dmg, isHead });
+                }
+
+                if (zObj.hp <= 0) killZombie(zObj, isHead, true);
+            }
+        } else if (hit.object.userData.isRemotePlayer) {
+            const rp = hit.object.userData.remotePlayer;
+            const isFriendly = selectedGameMode === 'tdm' && rp.team === player.team;
+
+            spawnBulletTracer(muzzleWorldPos, hit.point, player.team === 'red' ? 0xf43f5e : 0x38bdf8);
+
+            if (isFriendly) {
+                showFloatingFeedback('FRIENDLY FIRE OFF', 'text-slate-400');
             } else {
-                showFloatingFeedback('-36', 'text-slate-200');
-            }
+                const dmg = isHead ? 85 : 28;
+                spawnImpactParticles(hit.point, 0xdc2626, isHead ? 12 : 6);
+                crosshair.classList.add('hit');
+                setTimeout(() => crosshair.classList.remove('hit'), 110);
+                sound.playHit(isHead);
 
-            if (!mp.isHost) {
-                mp.broadcast({ type: 'hit_zombie', zombieId: zObj.id, damage: dmg, isHead });
-            }
+                showFloatingFeedback(isHead ? `HEADSHOT -${dmg}` : `HIT -${dmg}`, isHead ? 'text-amber-400' : 'text-cyan-300');
 
-            if (zObj.hp <= 0) killZombie(zObj, isHead, true);
+                mp.broadcast({
+                    type: 'pvp_hit',
+                    targetPeerId: rp.peerId,
+                    attackerId: mp.myId,
+                    attackerName: player.name,
+                    attackerTeam: player.team,
+                    damage: dmg,
+                    isHead
+                });
+            }
         }
     } else {
         finalEndPoint = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, wallDist);
-        spawnBulletTracer(muzzleWorldPos, finalEndPoint);
+        spawnBulletTracer(muzzleWorldPos, finalEndPoint, selectedGameMode === 'tdm' ? (player.team === 'red' ? 0xf43f5e : 0x38bdf8) : 0xfef08a);
         if (wallDist < 149) spawnImpactParticles(finalEndPoint, 0x94a3b8, 4);
     }
 
     if (mp.remotePlayers.size > 0 && finalEndPoint) {
         mp.broadcast({
             type: 'shoot',
+            team: player.team,
             sx: Number(muzzleWorldPos.x.toFixed(2)),
             sy: Number(muzzleWorldPos.y.toFixed(2)),
             sz: Number(muzzleWorldPos.z.toFixed(2)),
@@ -2447,7 +3020,7 @@ function shootWeapon() {
 }
 
 function startReload() {
-    if (player.isReloading || player.ammoMag === player.magSize || player.ammoReserve <= 0) return;
+    if (player.isDead || player.isReloading || player.ammoMag === player.magSize || player.ammoReserve <= 0) return;
     player.isReloading = true;
     player.reloadTimer = player.survivorClass === 'engineer' ? 0.85 : 1.25;
     sound.playReload();
@@ -2472,20 +3045,19 @@ function triggerAggressionExplosion(zObj) {
     spawnImpactParticles(boomPos, 0xef4444, 14);
     sound.playExplosion();
 
-    // Horizontal (XZ) blast radius check
     const dist = Math.hypot(
         player.position.x - zObj.mesh.position.x,
         player.position.z - zObj.mesh.position.z
     );
-    if (dist < 6.5) {
+    if (dist < 6.0) {
         damagePlayer(zObj.damage);
-        player.dotTimer = 3.0;
-        player.dotDamagePerSec = 8;
+        player.dotTimer = 2.5;
+        player.dotDamagePerSec = 4;
         player.dotTickAccum = 0;
-        player.blurTimer = 2.0;
+        player.blurTimer = 1.8;
 
         if (blurOverlay) blurOverlay.classList.add('active');
-        showFloatingFeedback('TOXIC BLAST! 3s BURN + BLUR', 'text-orange-400');
+        showFloatingFeedback('TOXIC BLAST! 2.5s BURN', 'text-orange-400');
     }
 }
 
@@ -2502,7 +3074,7 @@ function killZombie(zObj, wasHeadshot, awardKiller = true) {
     const dropRoll = Math.random();
     if (dropRoll < 0.3) {
         spawnPickup(zObj.mesh.position.x, zObj.mesh.position.z, 'ammo');
-    } else if (dropRoll < 0.42 && player.health < player.maxHealth) {
+    } else if (dropRoll < 0.44 && player.health < player.maxHealth) {
         spawnPickup(zObj.mesh.position.x, zObj.mesh.position.z, 'health');
     }
 
@@ -2521,6 +3093,8 @@ function killZombie(zObj, wasHeadshot, awardKiller = true) {
 }
 
 function startWave(waveNum) {
+    if (selectedGameMode !== 'coop') return;
+
     stats.wave = waveNum;
     stats.zombiesToSpawn = mp.isHost ? (5 + waveNum * 3) : 0;
     stats.spawnTimer = 0.5;
@@ -2540,12 +3114,35 @@ function updateGame(dt) {
 
     const cls = CHARACTER_CLASSES[player.survivorClass] || CHARACTER_CLASSES.ranger;
 
+    // Handle PvP Elimination Respawn Timer
+    if (player.isDead) {
+        player.respawnTimer -= dt;
+        const cdTxt = document.getElementById('respawn-countdown');
+        if (cdTxt) cdTxt.textContent = Math.max(1, Math.ceil(player.respawnTimer));
+
+        if (player.respawnTimer <= 0) {
+            player.isDead = false;
+            player.health = player.maxHealth;
+            player.stamina = 100;
+            player.ammoMag = player.magSize;
+            player.ammoReserve = cls.reserve;
+            player.isReloading = false;
+            const spawn = getSpawnPointForPlayer();
+            player.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
+            player.yaw = spawn.yaw;
+            player.pitch = 0;
+            document.getElementById('respawn-overlay')?.classList.add('hidden');
+            updateHUD();
+        }
+        mp.update(dt, false);
+        return;
+    }
+
     if (cls.regenPerSec > 0 && player.health < player.maxHealth) {
         player.health = Math.min(player.maxHealth, player.health + cls.regenPerSec * dt);
         updateHUD();
     }
 
-    // 2-Second Vision Blur Timer
     if (player.blurTimer > 0) {
         player.blurTimer -= dt;
         if (player.blurTimer <= 0 && blurOverlay) {
@@ -2553,11 +3150,10 @@ function updateGame(dt) {
         }
     }
 
-    // 3-Second Continuous Toxic/Burn Damage
     if (player.dotTimer > 0) {
         player.dotTimer -= dt;
         player.dotTickAccum += dt;
-        damageVignette.style.opacity = '0.55';
+        damageVignette.style.opacity = '0.45';
         if (player.dotTickAccum >= 0.5) {
             const halfSecDmg = Math.ceil(player.dotDamagePerSec * player.dotTickAccum);
             player.dotTickAccum = 0;
@@ -2664,7 +3260,8 @@ function updateGame(dt) {
     updateStaminaHUD();
     mp.update(dt, isMoving);
 
-    if (mp.isHost) {
+    // Zombie Wave Logic (Co-Op Survival only)
+    if (selectedGameMode === 'coop' && mp.isHost) {
         if (stats.zombiesToSpawn > 0) {
             stats.spawnTimer -= dt;
             if (stats.spawnTimer <= 0) {
@@ -2700,7 +3297,6 @@ function updateGame(dt) {
             z.groanTimer = 5 + Math.random() * 8;
         }
 
-        // Horizontal (XZ) distance so player eye-height (1.75m) doesn't inflate touch distance
         const horizDistToPlayer = Math.hypot(
             player.position.x - z.mesh.position.x,
             player.position.z - z.mesh.position.z
@@ -2771,7 +3367,6 @@ function updateGame(dt) {
         }
 
         if (z.attackCooldown > 0) z.attackCooldown -= dt;
-        // Touch-contact radius: Zombie Radius + Player Radius (0.55) + melee reach
         const attackRange =
             z.archetype === 'GUNNER' ? 1.85 :
             z.archetype === 'AGGRESSION' ? 1.75 :
@@ -2782,7 +3377,7 @@ function updateGame(dt) {
                 killZombie(z, false, false);
                 continue;
             } else if (z.attackCooldown <= 0) {
-                z.attackCooldown = 1.0;
+                z.attackCooldown = 1.35; // Fair attack interval
                 damagePlayer(z.damage);
             }
         }
@@ -2873,6 +3468,8 @@ function updateEnvironmentAnimations(elapsed, dt) {
 }
 
 function damagePlayer(amount) {
+    if (selectedGameMode !== 'coop') return;
+
     player.health = Math.max(0, player.health - amount);
     sound.playPlayerHurt();
     updateHUD();
@@ -2894,6 +3491,16 @@ function updateHUD() {
     document.getElementById('hud-zombies').textContent = zombies.length + stats.zombiesToSpawn;
     document.getElementById('hud-kills').textContent = stats.kills;
     document.getElementById('hud-score').textContent = stats.score;
+
+    // PvP HUD counters
+    const redScoreEl = document.getElementById('hud-red-score');
+    const blueScoreEl = document.getElementById('hud-blue-score');
+    const pvpKillsEl = document.getElementById('hud-pvp-kills');
+    const pvpDeathsEl = document.getElementById('hud-pvp-deaths');
+    if (redScoreEl) redScoreEl.textContent = pvpStats.redScore;
+    if (blueScoreEl) blueScoreEl.textContent = pvpStats.blueScore;
+    if (pvpKillsEl) pvpKillsEl.textContent = pvpStats.myKills;
+    if (pvpDeathsEl) pvpDeathsEl.textContent = pvpStats.myDeaths;
 
     const hpPct = Math.round((player.health / player.maxHealth) * 100);
     document.getElementById('hud-health-text').textContent = `${hpPct}%`;
@@ -2918,7 +3525,32 @@ function updateHUD() {
     }
 }
 
-// --- 11. DEPLOYMENT PRESETS, SETTINGS & MOBILE MULTI-TOUCH LOOK ---
+// --- 11. DEPLOYMENT PRESETS, TEAM PICKER & MOBILE MULTI-TOUCH LOOK ---
+function selectTeam(teamColor, silent = false) {
+    player.team = teamColor === 'blue' ? 'blue' : 'red';
+    const isRed = player.team === 'red';
+
+    const btnRed = document.getElementById('btn-choose-red');
+    const btnBlue = document.getElementById('btn-choose-blue');
+    const badge = document.getElementById('selected-team-badge');
+
+    if (btnRed) btnRed.classList.toggle('active-red', isRed);
+    if (btnBlue) btnBlue.classList.toggle('active-blue', !isRed);
+    if (badge) {
+        badge.textContent = isRed ? 'RED TEAM' : 'BLUE TEAM';
+        badge.className = isRed
+            ? 'font-hud text-[9px] font-black text-rose-400'
+            : 'font-hud text-[9px] font-black text-sky-400';
+    }
+
+    mp.updateSquadUI();
+    if (!silent) {
+        mp.broadcastLobbyUpdate();
+    } else {
+        mp.renderLobbyRoster();
+    }
+}
+
 function applyDeploymentPreview() {
     const mapKey = document.getElementById('map-select')?.value || 'city';
     const lvlKey = document.getElementById('level-select')?.value || '1';
@@ -2952,7 +3584,7 @@ function applyDeploymentPreview() {
     threatEl.textContent = lvlCfg.label;
     threatEl.style.color = lvlCfg.color;
     document.getElementById('threat-desc').textContent = lvlCfg.desc;
-    document.getElementById('hud-level').textContent = lvlCfg.chip;
+    document.getElementById('hud-level').textContent = selectedGameMode === 'coop' ? lvlCfg.chip : selectedGameMode.toUpperCase();
 
     document.body.className = mapCfg.bodyClass;
     if (scene) {
@@ -2987,8 +3619,17 @@ function resetGame() {
     player.maxHealth = cls.maxHealth;
     player.magSize = cls.magSize;
     player.ammoReserve = cls.reserve;
+    player.isDead = false;
+    player.respawnTimer = 0;
+    document.getElementById('respawn-overlay')?.classList.add('hidden');
+
     document.getElementById('hud-class-badge').textContent = cls.label;
-    if (gunAccentMesh) gunAccentMesh.material.color.setHex(cls.gunAccent);
+    if (gunAccentMesh) {
+        const rifleAccent = selectedGameMode === 'tdm'
+            ? (player.team === 'red' ? 0xf43f5e : 0x38bdf8)
+            : cls.gunAccent;
+        gunAccentMesh.material.color.setHex(rifleAccent);
+    }
 
     zombies.forEach(z => scene.remove(z.mesh));
     zombies.length = 0;
@@ -2997,10 +3638,10 @@ function resetGame() {
     particles.forEach(p => scene.remove(p.mesh));
     particles.length = 0;
 
-    const spawnOffset = mp.remotePlayers.size * 1.8;
-    player.position.set(spawnOffset, PLAYER_HEIGHT, 8);
+    const spawn = getSpawnPointForPlayer();
+    player.position.set(spawn.x, PLAYER_HEIGHT, spawn.z);
     player.velocity.set(0, 0, 0);
-    player.yaw = 0;
+    player.yaw = spawn.yaw;
     player.pitch = 0;
     player.health = player.maxHealth;
     player.stamina = 100;
@@ -3017,6 +3658,12 @@ function resetGame() {
     if (blurOverlay) blurOverlay.classList.remove('active');
     flashlight.visible = true;
 
+    // Reset PvP scores
+    pvpStats.myKills = 0;
+    pvpStats.myDeaths = 0;
+    pvpStats.redScore = 0;
+    pvpStats.blueScore = 0;
+
     const lvlKey = document.getElementById('level-select')?.value || '1';
     const startWaveNum = (LEVEL_PRESETS[lvlKey] || LEVEL_PRESETS[1]).startWave;
     stats.wave = startWaveNum;
@@ -3027,15 +3674,40 @@ function resetGame() {
 
     document.getElementById('reload-indicator').classList.add('hidden');
     document.getElementById('low-ammo-warning').classList.add('hidden');
-    startWave(startWaveNum);
+
+    mp.refreshAllRemoteAppearances();
+    mp.updateSquadUI();
+
+    if (selectedGameMode === 'coop') {
+        startWave(startWaveNum);
+    } else {
+        const banner = document.getElementById('wave-banner');
+        const bannerText = document.getElementById('wave-banner-text');
+        bannerText.textContent = selectedGameMode === 'tdm'
+            ? `${player.team.toUpperCase()} TEAM — FIRST TO 15 KILLS`
+            : 'FREE-FOR-ALL — FIRST TO 15 KILLS';
+        banner.classList.remove('opacity-0');
+        setTimeout(() => banner.classList.add('opacity-0'), 3000);
+    }
+
     updateHUD();
 }
 
-function requestPlay() {
+function requestPlay(fromNetworkStart = false) {
     sound.init();
     const mapKey = document.getElementById('map-select')?.value || 'city';
+    const lvlKey = document.getElementById('level-select')?.value || '1';
+
     if (gameState === 'START' || gameState === 'GAMEOVER') {
         resetGame();
+        if (mp.isHost && !fromNetworkStart && mp.remotePlayers.size > 0) {
+            mp.broadcast({
+                type: 'start_match',
+                gameMode: selectedGameMode,
+                map: mapKey,
+                level: lvlKey
+            });
+        }
     }
     sound.startMapBGM(mapKey);
 
@@ -3097,6 +3769,7 @@ function returnToMainMenu() {
     sound.stopMapBGM();
     clearControlInputs();
     if (blurOverlay) blurOverlay.classList.remove('active');
+    document.getElementById('respawn-overlay')?.classList.add('hidden');
     if (document.pointerLockElement === canvas) {
         document.exitPointerLock();
     }
@@ -3106,6 +3779,7 @@ function returnToMainMenu() {
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
     startScreen.classList.remove('hidden');
+    mp.renderLobbyRoster();
 }
 
 function triggerGameOver() {
@@ -3116,8 +3790,16 @@ function triggerGameOver() {
     if (document.pointerLockElement === canvas) {
         document.exitPointerLock();
     }
+
+    document.getElementById('gameover-subtitle').textContent = 'SIGNAL LOST';
+    document.getElementById('gameover-title').textContent = 'YOU WERE OVERRUN';
+    document.getElementById('gameover-desc').textContent = 'The horde breached your perimeter.';
+
+    document.getElementById('final-stat1-label').textContent = 'Wave';
     document.getElementById('final-wave').textContent = stats.wave;
+    document.getElementById('final-stat2-label').textContent = 'Kills';
     document.getElementById('final-kills').textContent = stats.kills;
+    document.getElementById('final-stat3-label').textContent = 'Score';
     document.getElementById('final-score').textContent = stats.score;
 
     hud.classList.add('hidden');
@@ -3180,7 +3862,7 @@ document.addEventListener('keyup', (event) => {
     if (code === 'ShiftLeft' || code === 'ShiftRight') keys.shift = false;
 });
 
-// --- RELIABLE MULTI-TOUCH JOYSTICK & LOOK ENGINE (PORTRAIT + LANDSCAPE) ---
+// --- RELIABLE MULTI-TOUCH JOYSTICK & LOOK ENGINE ---
 function handleJoystickMove(clientX, clientY) {
     const rect = touchJoystick.getBoundingClientRect();
     const maxDistance = rect.width * 0.34;
@@ -3288,7 +3970,7 @@ window.addEventListener('touchend', (e) => {
     }
 });
 
-// --- MOBILE ACTION BUTTONS (WITH AIM-WHILE-FIRING SUPPORT) ---
+// --- MOBILE ACTION BUTTONS ---
 document.querySelectorAll('[data-touch-action]').forEach((button) => {
     const action = button.dataset.touchAction;
     let btnTouchId = null;
@@ -3355,7 +4037,7 @@ document.querySelectorAll('[data-touch-action]').forEach((button) => {
     button.addEventListener('touchcancel', endBtn);
 });
 
-// --- 12. MOBILE HUD LAYOUT CUSTOMIZER (DRAG, SCALE & LOCALSTORAGE SAVE) ---
+// --- 12. MOBILE HUD LAYOUT CUSTOMIZER ---
 const HUD_LAYOUT_STORAGE_KEY = 'deadcity_mobile_hud_layout_v1';
 const hudEditorBar = document.getElementById('hud-editor-bar');
 const hudScaleSlider = document.getElementById('hud-scale-slider');
@@ -3570,7 +4252,7 @@ document.getElementById('btn-hud-save')?.addEventListener('click', () => {
 });
 
 // --- UI & SETTINGS EVENT LISTENERS ---
-function selectGameMode(mode) {
+function selectGameMode(mode, silent = false) {
     const modes = {
         coop: { label: 'CO-OP SURVIVAL', startLabel: 'DEPLOY INTO SECTOR' },
         tdm: { label: 'TEAM DEATHMATCH', startLabel: 'DEPLOY INTO TDM' },
@@ -3587,11 +4269,16 @@ function selectGameMode(mode) {
     });
 
     const isCoop = mode === 'coop';
+    const isTdm = mode === 'tdm';
     const modeBadge = document.getElementById('mode-badge');
     modeBadge.textContent = selectedMode.label;
     modeBadge.classList.toggle('text-emerald-400', isCoop);
-    modeBadge.classList.toggle('text-cyan-400', mode === 'tdm');
+    modeBadge.classList.toggle('text-cyan-400', isTdm);
     modeBadge.classList.toggle('text-rose-400', mode === 'ffa');
+
+    // Show Red vs Blue Team picker before start in Team Deathmatch
+    document.getElementById('team-select-panel')?.classList.toggle('hidden', !isTdm);
+    document.getElementById('btn-switch-team')?.classList.toggle('hidden', !isTdm);
 
     document.getElementById('level-select-wrapper').classList.toggle('hidden', !isCoop);
     document.getElementById('zombie-intel-section').classList.toggle('hidden', !isCoop);
@@ -3600,20 +4287,56 @@ function selectGameMode(mode) {
 
     document.getElementById('hud-coop-stats').classList.toggle('hidden', !isCoop);
     document.getElementById('hud-pvp-stats').classList.toggle('hidden', isCoop);
-    document.getElementById('hud-tdm-scores').classList.toggle('hidden', mode !== 'tdm');
+    document.getElementById('hud-tdm-scores').classList.toggle('hidden', !isTdm);
+
+    applyDeploymentPreview();
+    mp.updateSquadUI();
+    if (!silent) {
+        mp.broadcastLobbyUpdate();
+    } else {
+        mp.renderLobbyRoster();
+    }
 }
 
 document.querySelectorAll('[data-gamemode]').forEach((button) => {
     button.addEventListener('click', () => selectGameMode(button.dataset.gamemode));
 });
-selectGameMode(selectedGameMode);
+
+// Pre-match Red vs Blue Team Selector Listeners
+document.getElementById('btn-choose-red')?.addEventListener('click', () => selectTeam('red'));
+document.getElementById('btn-choose-blue')?.addEventListener('click', () => selectTeam('blue'));
+document.getElementById('btn-switch-team')?.addEventListener('click', () => {
+    selectTeam(player.team === 'red' ? 'blue' : 'red');
+});
+
+// Ready Up Button Listener
+document.getElementById('btn-toggle-ready')?.addEventListener('click', () => {
+    player.isReady = !player.isReady;
+    const btn = document.getElementById('btn-toggle-ready');
+    if (btn) {
+        btn.textContent = player.isReady ? 'READY ✓' : 'READY UP';
+        btn.className = player.isReady
+            ? 'px-3 py-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-500/70 text-emerald-300 font-hud text-[9px] font-bold cursor-pointer'
+            : 'px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/60 text-amber-300 font-hud text-[9px] font-bold cursor-pointer';
+    }
+    mp.broadcastLobbyUpdate();
+});
+
+document.getElementById('player-name-input')?.addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    if (val) player.name = val.toUpperCase();
+    mp.broadcastLobbyUpdate();
+});
+
+selectGameMode(selectedGameMode, true);
+selectTeam('red', true);
 
 document.getElementById('touch-pause').addEventListener('click', () => {
     if (!isEditingHudLayout) pauseGame();
 });
-document.getElementById('btn-start').addEventListener('click', requestPlay);
-document.getElementById('btn-resume').addEventListener('click', requestPlay);
-document.getElementById('btn-play-again').addEventListener('click', requestPlay);
+document.getElementById('btn-start').addEventListener('click', () => requestPlay(false));
+document.getElementById('btn-resume').addEventListener('click', () => requestPlay(false));
+document.getElementById('btn-play-again').addEventListener('click', () => requestPlay(false));
 document.getElementById('btn-restart-pause').addEventListener('click', () => {
     resetGame();
     sound.startMapBGM(document.getElementById('map-select')?.value || 'city');
@@ -3659,9 +4382,18 @@ document.getElementById('setting-brightness').addEventListener('input', (e) => {
     document.getElementById('setting-brightness-val').textContent = `${val}%`;
 });
 
-document.getElementById('map-select').addEventListener('change', applyDeploymentPreview);
-document.getElementById('level-select').addEventListener('change', applyDeploymentPreview);
-document.getElementById('character-select').addEventListener('change', applyDeploymentPreview);
+document.getElementById('map-select').addEventListener('change', () => {
+    applyDeploymentPreview();
+    mp.broadcastLobbyUpdate();
+});
+document.getElementById('level-select').addEventListener('change', () => {
+    applyDeploymentPreview();
+    mp.broadcastLobbyUpdate();
+});
+document.getElementById('character-select').addEventListener('change', () => {
+    applyDeploymentPreview();
+    mp.broadcastLobbyUpdate();
+});
 
 document.getElementById('btn-join-id').addEventListener('click', () => {
     mp.joinHost(document.getElementById('join-peer-id').value);
